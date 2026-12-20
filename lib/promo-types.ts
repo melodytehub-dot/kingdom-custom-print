@@ -81,8 +81,8 @@ export interface RegisteredMember {
 export const DEFAULT_PROMO_POPUP: PromoPopupSettings = {
   enabled: false,
   discountActive: true,
-  image: "",
-  imageAlt: "",
+  image: "/promo/promo-banner.webp",
+  imageAlt: "Holiday sale banner with a red gift tag reading 25% off",
   heading: "UNLOCK 25% OFF",
   description:
     "Sign up to receive 25% off your next purchase and exclusive access to our best offers.",
@@ -100,6 +100,17 @@ export const PROMO_PREFIX_RE = /^[A-Z0-9]{2,10}$/;
 /** Only images uploaded through the admin media endpoint are accepted. */
 export const PROMO_IMAGE_RE =
   /^\/api\/product-media\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Built-in artwork that ships with the site. */
+export const PROMO_STATIC_IMAGES = ["/promo/promo-banner.webp"] as const;
+
+export function isStaticPromoImage(value: string): boolean {
+  return (PROMO_STATIC_IMAGES as readonly string[]).includes(value);
+}
+
+export function isPromoImage(value: string): boolean {
+  return isStaticPromoImage(value) || PROMO_IMAGE_RE.test(value);
+}
 
 export function normalizePromoCode(value: unknown): string {
   if (typeof value !== "string") return "";
@@ -155,7 +166,7 @@ export function parsePromoPopup(value: unknown): PromoPopupSettings | null {
   if (typeof input.enabled !== "boolean" || typeof input.discountActive !== "boolean") return null;
 
   const image = input.image === undefined ? "" : input.image;
-  if (typeof image !== "string" || (image !== "" && !PROMO_IMAGE_RE.test(image))) return null;
+  if (typeof image !== "string" || (image !== "" && !isPromoImage(image))) return null;
 
   const imageAlt = text("imageAlt", 160);
   const heading = text("heading", 100);

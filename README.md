@@ -126,6 +126,10 @@ npx wrangler d1 execute kingdom-custom-print --remote --file=db/migrations/2026-
 
 Local development rebuilds the schema with `npm run db:local:reset`. The schema itself is in [`db/schema.sqlite.sql`](db/schema.sqlite.sql).
 
+Registered member codes use the same checkout rules and one-time use as pop-up codes.
+
+The store ships with an original holiday sale banner (`public/promo/promo-banner.webp`) as the default pop-up image. Removing the image falls back to the built-in offer-label banner, and the admin form has a **Use holiday banner** button to restore it.
+
 Promo code emails use the existing `RESEND_API_KEY` / `RESEND_FROM` worker secrets (order receipts use the same sender).
 
 ## Deployment

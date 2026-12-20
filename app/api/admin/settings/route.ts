@@ -4,7 +4,7 @@ import { requireAdmin } from "../_guard";
 import { getSettings, HomepageContentConflict, saveSettings, type SiteSettings } from "@/lib/catalog";
 import { isHomepageImage, isSafeHomepageLink, parseHomepageContent } from "@/lib/homepage-builder";
 import { mediaExists } from "@/lib/media-storage";
-import { parsePromoPopup } from "@/lib/promo-types";
+import { isStaticPromoImage, parsePromoPopup } from "@/lib/promo-types";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +45,7 @@ export async function PUT(req: Request) {
     return NextResponse.json({ error: "Check the promo pop-up settings and try again." }, { status: 422 });
   }
   const promoImage = /^\/api\/product-media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(promoPopup.image);
-  if (promoPopup.image && (!promoImage || !(await mediaExists("product", promoImage[1])))) {
+  if (promoPopup.image && !isStaticPromoImage(promoPopup.image) && (!promoImage || !(await mediaExists("product", promoImage[1])))) {
     return NextResponse.json({ error: "That promo pop-up image is no longer available. Upload it again and save." }, { status: 422 });
   }
   const numField = (v: unknown, fallback: number, max = 100000) => {

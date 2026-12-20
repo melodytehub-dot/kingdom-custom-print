@@ -124,6 +124,7 @@ try {
   );
   check("the offer prefix defaults to WELCOME", popupDefaults().codePrefix === "WELCOME");
 
+  check("the default holiday banner is accepted for the pop-up image", promoTypes.parsePromoPopup(popupDefaults())?.image === "/promo/promo-banner.webp");
   check("a too-short code prefix is refused", promoTypes.parsePromoPopup(popupDefaults({ codePrefix: "A" })) === null);
   check("a code prefix with symbols is refused", promoTypes.parsePromoPopup(popupDefaults({ codePrefix: "WEL-COME" })) === null);
   check("a percentage over 100 is refused", promoTypes.parsePromoPopup(popupDefaults({ discountValue: 120 })) === null);

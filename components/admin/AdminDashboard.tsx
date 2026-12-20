@@ -30,7 +30,7 @@ import type {
   DashboardStats,
   SiteSettings,
 } from "@/lib/catalog-types";
-import { promoCodeStatusLabel, type PromoDiscountType, type PromoSubscriber } from "@/lib/promo-types";
+import { DEFAULT_PROMO_POPUP, promoCodeStatusLabel, type PromoDiscountType, type PromoSubscriber } from "@/lib/promo-types";
 
 type Tab = "overview" | "orders" | "products" | "inventory" | "customers" | "quotes" | "settings";
 
@@ -1950,7 +1950,20 @@ function SettingsPanel({
                 <button type="button" className="btn btn-light" disabled={saving || uploadingPromoImage} onClick={() => setPromo("image", "")}>Remove image</button>
               </>
             ) : (
-              <p className="hint">No banner image: the pop-up shows your offer label on a red banner instead.</p>
+              <>
+                <p className="hint">No banner image: the pop-up shows your offer label on a red banner instead.</p>
+                <button
+                  type="button"
+                  className="btn btn-light"
+                  disabled={saving || uploadingPromoImage}
+                  onClick={() => {
+                    setPromo("image", DEFAULT_PROMO_POPUP.image);
+                    setPromo("imageAlt", DEFAULT_PROMO_POPUP.imageAlt);
+                  }}
+                >
+                  Use holiday banner
+                </button>
+              </>
             )}
             <label className="label" htmlFor="s-promo-image-upload">Upload banner image</label>
             <input id="s-promo-image-upload" className="admin-image-upload" type="file" accept="image/jpeg,image/png,image/webp" disabled={saving || uploadingPromoImage} onChange={(event) => { void uploadPromoImage(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
