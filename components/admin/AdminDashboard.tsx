@@ -11,6 +11,7 @@ import AdminRefund from "./AdminRefund";
 import QuotesPanel from "./QuotesPanel";
 import InventoryPanel from "./InventoryPanel";
 import PaymentSettings from "./PaymentSettings";
+import MemberDiscounts from "./MemberDiscounts";
 import { HERO_IMAGES } from "@/lib/hero-slides";
 import { homepageContentFromSettings } from "@/lib/homepage-builder";
 import { formatUSD } from "@/lib/pricing";
@@ -29,6 +30,7 @@ import type {
   DashboardStats,
   SiteSettings,
 } from "@/lib/catalog-types";
+import { promoCodeStatusLabel, type PromoDiscountType, type PromoSubscriber } from "@/lib/promo-types";
 
 type Tab = "overview" | "orders" | "products" | "inventory" | "customers" | "quotes" | "settings";
 
@@ -80,6 +82,7 @@ interface AdminData {
   categories: { id: number; name: string; slug: string; description: string; sortOrder: number }[];
   customers: CustomerRow[];
   settings: SiteSettings;
+  promoSubscribers: PromoSubscriber[];
   paymentsLive: boolean;
 }
 
@@ -191,7 +194,7 @@ export default function AdminDashboard({
       {tab === "inventory" ? <InventoryPanel products={data.products} /> : null}
       {tab === "customers" ? <Customers data={data} /> : null}
       {tab === "quotes" ? <QuotesPanel /> : null}
-      {tab === "settings" ? <SettingsPanel settings={data.settings} categories={data.categories} /> : null}
+      {tab === "settings" ? <SettingsPanel settings={data.settings} categories={data.categories} subscribers={data.promoSubscribers} /> : null}
       </div>
     </div>
   );
@@ -660,6 +663,12 @@ function OrderDetailPanel({
               <dt>Subtotal</dt>
               <dd className="tnum">{formatUSD(detail.subtotal)}</dd>
             </div>
+            {detail.discountAmount > 0 ? (
+              <div>
+                <dt>Discount{detail.discountCode ? ` (${detail.discountCode})` : ""}</dt>
+                <dd className="tnum">&minus;{formatUSD(detail.discountAmount)}</dd>
+              </div>
+            ) : null}
             <div>
               <dt>Shipping</dt>
               <dd className="tnum">
@@ -1531,65 +1540,66 @@ function ProductForm({
    ------------------------------------------------------------------------- */
 
 function Customers({ data }: { data: AdminData }) {
-  if (!data.customers.length) {
-    return (
-      <section aria-label="Customers">
-        <h2 className="h3">Customers</h2>
-        <EmptyState
-          title="No customers yet"
-          body="Customers are created automatically when someone places an order."
-        />
-      </section>
-    );
-  }
-
   return (
-    <section aria-label="Customers">
-      <div className="admin-block-head">
-        <div>
-          <h2 className="h3">Customers</h2>
-          <p className="small muted">{data.customers.length} total</p>
+    <>
+      <MemberDiscounts />
+      <section aria-label="Order customers" className="admin-subsection">
+        <div className="admin-block-head">
+          <div>
+            <h2 className="h3">Order customers</h2>
+            <p className="small muted">
+              {data.customers.length
+                ? `${data.customers.length} total`
+                : "Customers are created automatically when someone places an order."}
+            </p>
+          </div>
         </div>
-      </div>
 
-      <div className="table-scroll">
-        <table className="data-table">
-          <caption className="sr-only">Customers</caption>
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Email</th>
-              <th scope="col">Phone</th>
-              <th scope="col" className="num">
-                Orders
-              </th>
-              <th scope="col" className="num">
-                Spent
-              </th>
-              <th scope="col">Last order</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.customers.map((c) => (
-              <tr key={c.email}>
-                <td className="wrap-anywhere">{c.name || "—"}</td>
-                <td>
-                  <a href={`mailto:${c.email}`} className="wrap-anywhere">
-                    {c.email}
-                  </a>
-                </td>
-                <td>{c.phone || "—"}</td>
-                <td className="num tnum">{c.orders}</td>
-                <td className="num tnum">{formatUSD(c.spent)}</td>
-                <td className="cell-sub">
-                  {c.lastOrderAt ? new Date(c.lastOrderAt).toLocaleDateString() : "—"}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+        {data.customers.length ? (
+          <div className="table-scroll">
+            <table className="data-table">
+              <caption className="sr-only">Customers</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Phone</th>
+                  <th scope="col" className="num">
+                    Orders
+                  </th>
+                  <th scope="col" className="num">
+                    Spent
+                  </th>
+                  <th scope="col">Last order</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.customers.map((c) => (
+                  <tr key={c.email}>
+                    <td className="wrap-anywhere">{c.name || "—"}</td>
+                    <td>
+                      <a href={`mailto:${c.email}`} className="wrap-anywhere">
+                        {c.email}
+                      </a>
+                    </td>
+                    <td>{c.phone || "—"}</td>
+                    <td className="num tnum">{c.orders}</td>
+                    <td className="num tnum">{formatUSD(c.spent)}</td>
+                    <td className="cell-sub">
+                      {c.lastOrderAt ? new Date(c.lastOrderAt).toLocaleDateString() : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="admin-empty">
+            <p className="small muted">No order customers yet.</p>
+          </div>
+        )}
+      </section>
+    </>
   );
 }
 
@@ -1600,9 +1610,11 @@ function Customers({ data }: { data: AdminData }) {
 function SettingsPanel({
   settings,
   categories: initialCategories,
+  subscribers,
 }: {
   settings: SiteSettings;
   categories: AdminData["categories"];
+  subscribers: PromoSubscriber[];
 }) {
   const [form, setForm] = useState(settings);
   const [homepageBaseline, setHomepageBaseline] = useState(() => homepageContentFromSettings(settings));
@@ -1633,9 +1645,54 @@ function SettingsPanel({
     }
   }
 
+  const [uploadingPromoImage, setUploadingPromoImage] = useState(false);
+  function setPromo<K extends keyof SiteSettings["promoPopup"]>(key: K, value: SiteSettings["promoPopup"][K]) {
+    setForm((current) => ({ ...current, promoPopup: { ...current.promoPopup, [key]: value } }));
+  }
+  async function uploadPromoImage(file: File | undefined) {
+    if (!file || uploadingPromoImage || saving) return;
+    setUploadingPromoImage(true);
+    setState(null);
+    try {
+      const data = new FormData();
+      data.append("image", file);
+      const response = await fetch("/api/admin/product-media", { method: "POST", body: data });
+      const result = await response.json() as { url?: string; error?: string };
+      if (!response.ok || !result.url) throw new Error(result.error || "The image could not be uploaded.");
+      setPromo("image", result.url);
+      setState({ tone: "ok", text: "Banner image ready. Select Save settings to publish your changes." });
+    } catch (error) {
+      setState({ tone: "error", text: error instanceof Error ? error.message : "The image could not be uploaded. Try again." });
+    } finally {
+      setUploadingPromoImage(false);
+    }
+  }
+  function downloadSubscribers() {
+    const rows = [
+      ["Email", "Code", "Offer", "Status", "Expires", "Signed up at"],
+      ...subscribers.map((subscriber) => [
+        subscriber.email,
+        subscriber.code ?? "",
+        subscriber.offer,
+        promoCodeStatusLabel(subscriber.status),
+        subscriber.expiresAt,
+        subscriber.createdAt,
+      ]),
+    ];
+    const csv = rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "promo-subscribers.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (saving || uploadingBrandImage) return;
+    if (saving || uploadingBrandImage || uploadingPromoImage) return;
     setSaving(true);
     setState(null);
     try {
@@ -1870,12 +1927,145 @@ function SettingsPanel({
           </div>
         </fieldset>
 
-        {uploadingBrandImage ? <p role="status">Uploading image…</p> : null}
+        <fieldset className="fieldset">
+          <legend className="label">Promo pop-up</legend>
+          <p className="hint">
+            A sign-up card shown on storefront pages. Visitors who enter their email are sent a
+            random one-time code by email to enter in the cart or at checkout.
+          </p>
+          <label className="checkbox">
+            <input type="checkbox" checked={form.promoPopup.enabled} onChange={(e) => setPromo("enabled", e.target.checked)} />
+            <span>Show the promo pop-up on the storefront</span>
+          </label>
+          <label className="checkbox">
+            <input type="checkbox" checked={form.promoPopup.discountActive} onChange={(e) => setPromo("discountActive", e.target.checked)} />
+            <span>Sign-ups are open for this offer (new codes are issued)</span>
+          </label>
+
+          <div className="field">
+            <span className="label">Banner image</span>
+            {form.promoPopup.image ? (
+              <>
+                <div className="admin-promo-image-preview"><Image src={form.promoPopup.image} alt="Promo pop-up banner preview" width={400} height={220} unoptimized /></div>
+                <button type="button" className="btn btn-light" disabled={saving || uploadingPromoImage} onClick={() => setPromo("image", "")}>Remove image</button>
+              </>
+            ) : (
+              <p className="hint">No banner image: the pop-up shows your offer label on a red banner instead.</p>
+            )}
+            <label className="label" htmlFor="s-promo-image-upload">Upload banner image</label>
+            <input id="s-promo-image-upload" className="admin-image-upload" type="file" accept="image/jpeg,image/png,image/webp" disabled={saving || uploadingPromoImage} onChange={(event) => { void uploadPromoImage(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
+            <span className="hint">Wide image works best (about 16:10). JPG, PNG or WebP, up to 15 MB.</span>
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="s-promo-image-alt">Image description</label>
+            <input id="s-promo-image-alt" className="input" value={form.promoPopup.imageAlt} maxLength={160} placeholder="Holiday sale banner" onChange={(e) => setPromo("imageAlt", e.target.value)} />
+            <span className="hint">Read by screen readers when a banner image is used.</span>
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="s-promo-heading">Heading</label>
+            <input id="s-promo-heading" className="input" value={form.promoPopup.heading} maxLength={100} onChange={(e) => setPromo("heading", e.target.value)} />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="s-promo-desc">Description</label>
+            <textarea id="s-promo-desc" className="textarea" rows={2} maxLength={350} value={form.promoPopup.description} onChange={(e) => setPromo("description", e.target.value)} />
+          </div>
+          <div className="field-grid">
+            <div className="field">
+              <label className="label" htmlFor="s-promo-button">Button label</label>
+              <input id="s-promo-button" className="input" maxLength={40} value={form.promoPopup.buttonText} onChange={(e) => setPromo("buttonText", e.target.value)} />
+            </div>
+            <div className="field">
+              <label className="label" htmlFor="s-promo-dismiss">Dismiss label</label>
+              <input id="s-promo-dismiss" className="input" maxLength={40} value={form.promoPopup.dismissText} onChange={(e) => setPromo("dismissText", e.target.value)} />
+            </div>
+          </div>
+          <div className="field-grid">
+            <div className="field">
+              <label className="label" htmlFor="s-promo-prefix">Code prefix</label>
+              <input id="s-promo-prefix" className="input" value={form.promoPopup.codePrefix} maxLength={10} autoCapitalize="characters" spellCheck={false} onChange={(e) => setPromo("codePrefix", e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
+              <span className="hint">2–10 letters or numbers. Each sign-up receives a random code such as WELCOME-K7M3QX.</span>
+            </div>
+            <div className="field">
+              <label className="label" htmlFor="s-promo-type">Discount type</label>
+              <select id="s-promo-type" className="select" value={form.promoPopup.discountType} onChange={(e) => setPromo("discountType", e.target.value as PromoDiscountType)}>
+                <option value="percent">Percentage off</option>
+                <option value="fixed">Fixed amount off (USD)</option>
+              </select>
+            </div>
+          </div>
+          <div className="field-grid">
+            <div className="field">
+              <label className="label" htmlFor="s-promo-value">{form.promoPopup.discountType === "percent" ? "Percent off (1–100)" : "Amount off (USD)"}</label>
+              <input id="s-promo-value" className="input" type="number" min={form.promoPopup.discountType === "percent" ? 1 : 0.01} max={form.promoPopup.discountType === "percent" ? 100 : 100000} step={form.promoPopup.discountType === "percent" ? 1 : 0.01} value={form.promoPopup.discountValue} onChange={(e) => setPromo("discountValue", e.target.value === "" ? 0 : Number(e.target.value))} />
+            </div>
+            <div className="field">
+              <label className="label" htmlFor="s-promo-min">Minimum order subtotal (USD)</label>
+              <input id="s-promo-min" className="input" type="number" min={0} step="0.01" value={form.promoPopup.minSubtotal} onChange={(e) => setPromo("minSubtotal", e.target.value === "" ? 0 : Number(e.target.value))} />
+              <span className="hint">Set to 0 to allow any purchase.</span>
+            </div>
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="s-promo-expiry">Offer ends (optional)</label>
+            <input id="s-promo-expiry" className="input" type="date" value={form.promoPopup.expiresAt} onChange={(e) => setPromo("expiresAt", e.target.value)} />
+            <span className="hint">Valid through this date (UTC). Leave blank for no expiry.</span>
+          </div>
+        </fieldset>
+
+        {uploadingBrandImage || uploadingPromoImage ? <p role="status">Uploading image…</p> : null}
         {state ? <p className={`banner-note${state.tone === "error" ? " is-error" : " is-ok"}`}>{state.text}</p> : null}
-        <button type="submit" className="btn" disabled={saving || uploadingBrandImage}>
+        <button type="submit" className="btn" disabled={saving || uploadingBrandImage || uploadingPromoImage}>
           {saving ? "Saving…" : "Save settings"}
         </button>
       </form>
+
+      <div className="admin-subsection">
+        <div className="admin-block-head">
+          <div>
+            <h3 className="h3">Promo subscribers</h3>
+            <p className="small muted">Email addresses collected by the promo pop-up.</p>
+          </div>
+          {subscribers.length ? <button type="button" className="btn btn-sm btn-light" onClick={downloadSubscribers}>Download CSV</button> : null}
+        </div>
+        {subscribers.length ? (
+          <details className="admin-promo-subscribers">
+            <summary>{subscribers.length} subscriber{subscribers.length === 1 ? "" : "s"} · show list</summary>
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Email</th>
+                    <th scope="col">Code</th>
+                    <th scope="col">Offer</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Signed up</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {subscribers.map((subscriber) => (
+                    <tr key={subscriber.email}>
+                      <td className="wrap-anywhere">{subscriber.email}</td>
+                      <td className="mono">{subscriber.code ?? "—"}</td>
+                      <td>{subscriber.offer || "—"}</td>
+                      <td>
+                        <span className={`badge promo-status-${subscriber.status}`}>
+                          {promoCodeStatusLabel(subscriber.status)}
+                        </span>
+                      </td>
+                      <td>
+                        <span className="cell-sub">{new Date(subscriber.createdAt).toLocaleDateString()}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        ) : (
+          <div className="admin-empty">
+            <p className="small muted">No sign-ups yet. They appear here once the pop-up is live and visitors subscribe.</p>
+          </div>
+        )}
+      </div>
 
       <PaymentSettings />
 

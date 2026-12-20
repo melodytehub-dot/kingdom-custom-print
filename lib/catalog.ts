@@ -1,6 +1,8 @@
 import { sql, num } from "./db";
 import type { SqlFragment } from "./sqlite";
 import { HOMEPAGE_CONTENT_FIELDS, homepageContentFromSettings, type HomepageContent } from "./homepage-builder";
+import { DEFAULT_PROMO_POPUP, parsePromoPopup } from "./promo-types";
+import type { SiteSettings } from "./catalog-types";
 import type {
   Category,
   PriceBreak,
@@ -431,29 +433,7 @@ export async function deleteProduct(id: number): Promise<boolean> {
    Settings
    ------------------------------------------------------------------------- */
 
-export interface SiteSettings {
-  siteLogo: string;
-  heroLabel: string;
-  heroHeadlineTop: string;
-  heroHeadlineBottom: string;
-  heroDescription: string;
-  heroImage1: string;
-  heroImage2: string;
-  heroImage3: string;
-  homeProductsTitle: string;
-  homeProductsDescription: string;
-  homeContactTitle: string;
-  homeContactDescription: string;
-  announcement: string;
-  announcementLink: string;
-  footerBlurb: string;
-  shippingFlat: number;
-  freeShippingThreshold: number;
-  contactEmail: string;
-  contactPhone: string;
-  businessAddress: string;
-  productionDays: string;
-}
+export type { SiteSettings };
 
 export const DEFAULT_SETTINGS: SiteSettings = {
   siteLogo: "/brand/kingdom-logo.png",
@@ -477,6 +457,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   contactPhone: "",
   businessAddress: "",
   productionDays: "3-5 business days after artwork approval",
+  promoPopup: DEFAULT_PROMO_POPUP,
 };
 
 /** `site_settings.value` is JSON text, so every read parses it first. */
@@ -517,6 +498,7 @@ export async function getSettings(): Promise<SiteSettings> {
     contactPhone: String(map.get("contact_phone") ?? ""),
     businessAddress: String(map.get("business_address") ?? ""),
     productionDays: String(map.get("production_days") ?? DEFAULT_SETTINGS.productionDays),
+    promoPopup: parsePromoPopup(map.get("promo_popup")) ?? DEFAULT_PROMO_POPUP,
   };
 }
 
@@ -553,6 +535,7 @@ export async function saveSettings(settings: SiteSettings, expectedHomepage?: Ho
     ["contact_phone", settings.contactPhone],
     ["business_address", settings.businessAddress],
     ["production_days", settings.productionDays],
+    ["promo_popup", settings.promoPopup],
   ];
 
   await sql.batch(

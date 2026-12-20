@@ -42,6 +42,7 @@ const checkout = load("app/api/checkout/route.ts", {
   "@/lib/design": { personalizationOf: () => "none" },
   "@/lib/customer-auth": { sameOrigin: () => true, customerFromRequest: async () => account },
   "@/lib/limited-form-data": inputLimits,
+  "@/lib/promo": { PromoCodeError: class PromoCodeError extends Error {} },
 });
 const payload = { email: "qa@example.com", name: "Test buyer", addressLine1: "1 Test Street", city: "Austin", postal: "78701", region: "TX", items: [{ productId: 1, productName: "Fake client name", quantity: 999, unitPrice: .01, total: .01, colorName: "Black", colorHex: "#ff0000", lines: [{ label: "M", qty: 2 }, { label: "2XL", qty: 1 }], design: { front: [], back: [] } }] };
 const request = data => new Request("https://kingdom.example/api/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });

@@ -10,6 +10,7 @@ import {
 } from "./inventory-reservations";
 import { getSettings } from "./catalog";
 import { round2 } from "./pricing";
+import { PromoCodeError, validatePromoCode } from "./promo";
 import type {
   AdminOrder,
   AdminOrderDetail,
@@ -40,6 +41,7 @@ export interface CheckoutInput {
   postal: string;
   country: string;
   notes: string;
+  promoCode?: string;
   items: CartItem[];
 }
 
@@ -71,6 +73,8 @@ export interface OrderSummary {
   subtotal: number;
   shipping: number;
   total: number;
+  discountCode: string | null;
+  discountAmount: number;
   createdAt: string;
   stripeSessionId: string | null;
   items: {
@@ -145,6 +149,8 @@ interface ExistingAttempt {
   subtotal: number;
   shipping: number;
   total: number;
+  discount_code: string | null;
+  discount_amount: number;
 }
 
 /**
@@ -155,7 +161,7 @@ interface ExistingAttempt {
 async function assertAttemptMatches(
   existing: ExistingAttempt,
   input: CheckoutInput,
-  totals: { subtotal: number; shipping: number; total: number }
+  totals: { subtotal: number; shipping: number; total: number; discount: number; discountCode: string | null }
 ): Promise<void> {
   if (
     existing.email !== input.email ||
@@ -212,6 +218,8 @@ async function assertAttemptMatches(
     num(existing.subtotal) !== totals.subtotal ||
     num(existing.shipping) !== totals.shipping ||
     num(existing.total) !== totals.total ||
+    num(existing.discount_amount) !== totals.discount ||
+    (existing.discount_code ?? null) !== totals.discountCode ||
     canonical(previous) !== canonical(input.items.map(orderItemSnapshot))
   ) {
     throw new CheckoutAttemptConflictError();
@@ -232,19 +240,31 @@ export async function createOrder(input: CheckoutInput): Promise<{
   subtotal: number;
   shipping: number;
   total: number;
+  discount: number;
+  discountCode: string | null;
   reused: boolean;
 }> {
   if (!input.items.length) throw new Error("Cart is empty.");
 
   const settings = await getSettings();
   const subtotal = round2(input.items.reduce((n, i) => n + i.total, 0));
+  let discountCode: string | null = null;
+  let discount = 0;
+  const requestedCode = typeof input.promoCode === "string" ? input.promoCode.trim() : "";
+  if (requestedCode) {
+    // Codes are issued to a specific email address and can be redeemed once.
+    const promo = await validatePromoCode(requestedCode, subtotal, { email: input.email });
+    if (!promo.ok) throw new PromoCodeError(promo.error);
+    discountCode = promo.code;
+    discount = promo.discount;
+  }
   const shipping = shippingFor(subtotal, settings);
-  const total = round2(subtotal + shipping);
-  const totals = { subtotal, shipping, total };
+  const total = round2(subtotal - discount + shipping);
+  const totals = { subtotal, shipping, total, discount, discountCode };
 
   const [existing] = await sql<ExistingAttempt[]>`
     SELECT id, reference, email, account_id, status, name, phone, address_line1, address_line2,
-      city, region, postal, country, notes, subtotal, shipping, total
+      city, region, postal, country, notes, subtotal, shipping, total, discount_code, discount_amount
     FROM orders WHERE checkout_attempt_id = ${input.checkoutAttemptId} LIMIT 1`;
   if (existing) {
     await assertAttemptMatches(existing, input, totals);
@@ -265,12 +285,12 @@ export async function createOrder(input: CheckoutInput): Promise<{
     sql`
       INSERT INTO orders (reference, customer_id, account_id, email, name, phone,
         address_line1, address_line2, city, region, postal, country, notes,
-        status, subtotal, shipping, total, checkout_attempt_id)
+        status, subtotal, shipping, discount_code, discount_amount, total, checkout_attempt_id)
       VALUES (${ref}, (SELECT id FROM customers WHERE email = ${input.email}), ${input.accountId ?? null},
         ${input.email}, ${input.name}, ${input.phone},
         ${input.addressLine1}, ${input.addressLine2}, ${input.city}, ${input.region},
         ${input.postal}, ${input.country}, ${input.notes},
-        'pending', ${subtotal}, ${shipping}, ${total}, ${input.checkoutAttemptId})
+        'pending', ${subtotal}, ${shipping}, ${discountCode}, ${discount}, ${total}, ${input.checkoutAttemptId})
       ON CONFLICT (checkout_attempt_id) WHERE checkout_attempt_id IS NOT NULL DO NOTHING`,
     ...reserveInventoryStatements(orderId, input.items, enabled),
   ];
@@ -303,7 +323,7 @@ export async function createOrder(input: CheckoutInput): Promise<{
   // A concurrent request created the order for this attempt first.
   const [winner] = await sql<ExistingAttempt[]>`
     SELECT id, reference, email, account_id, status, name, phone, address_line1, address_line2,
-      city, region, postal, country, notes, subtotal, shipping, total
+      city, region, postal, country, notes, subtotal, shipping, total, discount_code, discount_amount
     FROM orders WHERE checkout_attempt_id = ${input.checkoutAttemptId} LIMIT 1`;
   if (!winner) throw new CheckoutAttemptConflictError();
   await assertAttemptMatches(winner, input, totals);
@@ -356,6 +376,10 @@ export async function recordPayPalCapture(paypalOrderId: string, captureId: stri
       INSERT INTO order_status_events (order_id, from_status, to_status, actor, note, external_event_id)
       VALUES (${row.id}, 'pending', 'paid', 'system', 'Payment confirmed by PayPal.', ${eventId ?? null})
       ON CONFLICT (external_event_id) WHERE external_event_id IS NOT NULL DO NOTHING`,
+    sql`
+      UPDATE promo_codes
+      SET used_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), used_order_reference = ${row.reference}
+      WHERE code = (SELECT discount_code FROM orders WHERE id = ${row.id}) AND used_at IS NULL`,
   ]);
   return { reference: row.reference };
 }
@@ -407,6 +431,10 @@ export async function markOrderPaid(
         VALUES (${updated[0].id}, 'pending', ${updated[0].status}, 'stripe',
           'Payment confirmed by signed Stripe webhook.', ${eventId ?? null})
         ON CONFLICT (external_event_id) WHERE external_event_id IS NOT NULL DO NOTHING`,
+      sql`
+        UPDATE promo_codes
+        SET used_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), used_order_reference = ${updated[0].reference}
+        WHERE code = (SELECT discount_code FROM orders WHERE id = ${updated[0].id}) AND used_at IS NULL`,
     ]);
     return { reference: updated[0].reference };
   }
@@ -525,11 +553,14 @@ export async function getOrderByReference(reference: string): Promise<OrderSumma
       subtotal: unknown;
       shipping: unknown;
       total: unknown;
+      discount_code: string | null;
+      discount_amount: unknown;
       created_at: string;
       stripe_session_id: string | null;
     }[]
   >`
-    SELECT reference, email, name, status, subtotal, shipping, total, created_at, stripe_session_id
+    SELECT reference, email, name, status, subtotal, shipping, total, discount_code, discount_amount,
+      created_at, stripe_session_id
     FROM orders WHERE reference = ${reference} LIMIT 1`;
 
   if (!rows.length) return null;
@@ -565,6 +596,8 @@ export async function getOrderByReference(reference: string): Promise<OrderSumma
     subtotal: num(row.subtotal),
     shipping: num(row.shipping),
     total: num(row.total),
+    discountCode: row.discount_code ?? null,
+    discountAmount: num(row.discount_amount),
     createdAt: iso(row.created_at),
     stripeSessionId: row.stripe_session_id,
     items: items.map((i) => ({

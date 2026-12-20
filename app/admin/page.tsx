@@ -11,6 +11,7 @@ import {
   listCustomers,
   listOrders,
 } from "@/lib/orders";
+import { listPromoSubscribers } from "@/lib/promo";
 
 export const dynamic = "force-dynamic";
 
@@ -44,13 +45,14 @@ export default async function AdminPage({
   const tab: Tab = TABS.includes(params.tab as Tab) ? (params.tab as Tab) : "overview";
   const reference = params.ref ? decodeURIComponent(params.ref) : null;
 
-  const [stats, orders, products, categories, settings, customers] = await Promise.all([
+  const [stats, orders, products, categories, settings, customers, promoSubscribers] = await Promise.all([
     getDashboardStats(),
     listOrders(),
     getProducts({ includeInactive: true }),
     getCategories(),
     getSettings(),
     listCustomers(),
+    listPromoSubscribers().catch(() => []),
   ]);
 
   const orderDetail = reference ? await getAdminOrder(reference) : null;
@@ -74,6 +76,7 @@ export default async function AdminPage({
         })),
           customers,
           settings,
+          promoSubscribers,
           paymentsLive: await paymentsConfigured(),
         }}
       />

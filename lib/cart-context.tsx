@@ -12,6 +12,7 @@ import type { CartItem, SizeLine } from "./types";
 import { round2 } from "./pricing";
 
 const CART_KEY = "kcp.cart.v1";
+const PROMO_KEY = "kcp.promo.v1";
 export class CartStorageError extends Error {
   constructor() { super("Cart storage is unavailable."); this.name = "CartStorageError"; }
 }
@@ -22,6 +23,9 @@ interface CartContextValue {
   hydrated: boolean;
   count: number;
   subtotal: number;
+  /** Discount code saved for this cart, or empty when none is applied. */
+  promoCode: string;
+  setPromoCode: (code: string) => void;
   addItem: (item: Omit<CartItem, "id" | "createdAt">) => CartItem;
   replaceItem: (id: string, item: Omit<CartItem, "id" | "createdAt">) => boolean;
   removeItem: (id: string) => void;
@@ -68,6 +72,7 @@ function makeId(): string {
 const EMPTY: CartItem[] = [];
 
 let snapshot: CartItem[] | null = null;
+let promoSnapshot: string | null = null;
 let hydrated = false;
 const listeners = new Set<() => void>();
 
@@ -78,6 +83,7 @@ function emit() {
 /** Drop the memo so the next read re-parses storage (used after writes). */
 function invalidate() {
   snapshot = null;
+  promoSnapshot = null;
 }
 
 function getSnapshot(): CartItem[] {
@@ -90,6 +96,23 @@ function getServerSnapshot(): CartItem[] {
   return EMPTY;
 }
 
+function readStoredPromo(): string {
+  try {
+    return window.localStorage.getItem(PROMO_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function getPromoSnapshot(): string {
+  if (!hydrated) return "";
+  return (promoSnapshot ??= readStoredPromo());
+}
+
+function getServerPromoSnapshot(): string {
+  return "";
+}
+
 function subscribe(listener: () => void): () => void {
   if (!hydrated) {
     hydrated = true;
@@ -99,7 +122,7 @@ function subscribe(listener: () => void): () => void {
   listeners.add(listener);
 
   const onStorage = (e: StorageEvent) => {
-    if (e.key && e.key !== CART_KEY) return;
+    if (e.key && e.key !== CART_KEY && e.key !== PROMO_KEY) return;
     invalidate();
     emit();
   };
@@ -130,6 +153,19 @@ function commit(next: CartItem[]) {
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const items = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const promoCode = useSyncExternalStore(subscribe, getPromoSnapshot, getServerPromoSnapshot);
+
+  const setPromoCode = useCallback((value: string) => {
+    const clean = value.trim().toUpperCase().slice(0, 24);
+    try {
+      if (clean) window.localStorage.setItem(PROMO_KEY, clean);
+      else window.localStorage.removeItem(PROMO_KEY);
+    } catch {
+      // Storage may be blocked; keep the code for this page view.
+    }
+    promoSnapshot = clean;
+    emit();
+  }, []);
 
   const addItem = useCallback((item: Omit<CartItem, "id" | "createdAt">) => {
     const entry: CartItem = { ...item, id: makeId(), createdAt: Date.now() };
@@ -180,8 +216,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const subtotal = round2(items.reduce((n, i) => n + i.total, 0));
 
   const value = useMemo<CartContextValue>(() => {
-    return { items, hydrated, count, subtotal, addItem, replaceItem, removeItem, updateLine, clear };
-  }, [items, count, subtotal, addItem, replaceItem, removeItem, updateLine, clear]);
+    return { items, hydrated, count, subtotal, promoCode, setPromoCode, addItem, replaceItem, removeItem, updateLine, clear };
+  }, [items, count, subtotal, promoCode, setPromoCode, addItem, replaceItem, removeItem, updateLine, clear]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

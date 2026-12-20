@@ -121,6 +121,12 @@ CREATE TABLE IF NOT EXISTS customers (
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 
+CREATE TABLE IF NOT EXISTS promo_subscribers (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  email      TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
 CREATE TABLE IF NOT EXISTS admin_quotes (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
   customer_name  TEXT NOT NULL,
@@ -198,6 +204,27 @@ CREATE TABLE IF NOT EXISTS customer_auth_attempts (
   reset_at TEXT NOT NULL
 );
 
+-- Random one-time discount codes. Pop-up codes are issued to a visitor's
+-- email on sign-up; member codes are issued by an admin to a registered
+-- account. The offer terms are captured when the code is issued.
+CREATE TABLE IF NOT EXISTS promo_codes (
+  code                 TEXT PRIMARY KEY,
+  source               TEXT NOT NULL CHECK (source IN ('popup','member')),
+  email                TEXT NOT NULL,
+  account_id           INTEGER REFERENCES customer_accounts(id) ON DELETE SET NULL,
+  discount_type        TEXT NOT NULL CHECK (discount_type IN ('percent','fixed')),
+  discount_value       REAL NOT NULL CHECK (discount_value > 0),
+  min_subtotal         REAL NOT NULL DEFAULT 0 CHECK (min_subtotal >= 0),
+  expires_at           TEXT,
+  created_at           TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  created_by           TEXT NOT NULL DEFAULT 'popup',
+  used_at              TEXT,
+  used_order_reference TEXT,
+  revoked_at           TEXT
+);
+CREATE INDEX IF NOT EXISTS promo_codes_email_idx ON promo_codes (email, created_at DESC);
+CREATE INDEX IF NOT EXISTS promo_codes_source_idx ON promo_codes (source, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS orders (
   id                     INTEGER PRIMARY KEY AUTOINCREMENT,
   reference              TEXT NOT NULL UNIQUE,
@@ -217,6 +244,8 @@ CREATE TABLE IF NOT EXISTS orders (
                          CHECK (status IN ('pending','paid','in_proof','in_production','shipped','refunded','cancelled')),
   subtotal               REAL NOT NULL DEFAULT 0,
   shipping               REAL NOT NULL DEFAULT 0,
+  discount_code          TEXT,
+  discount_amount        REAL NOT NULL DEFAULT 0 CHECK (discount_amount >= 0),
   total                  REAL NOT NULL DEFAULT 0,
   stripe_session_id      TEXT,
   stripe_payment_intent  TEXT,

@@ -13,6 +13,7 @@ import { getProductById } from "@/lib/catalog";
 import { quoteProduct } from "@/lib/pricing";
 import { FONTS } from "@/lib/fonts";
 import { personalizationOf } from "@/lib/design";
+import { PromoCodeError } from "@/lib/promo";
 import { customerFromRequest, sameOrigin } from "@/lib/customer-auth";
 import { limitedJson } from "@/lib/limited-form-data";
 import type { CartItem, Design, DesignLayer, GarmentSide, RosterEntry } from "@/lib/types";
@@ -34,6 +35,7 @@ interface Body {
   postal?: string;
   country?: string;
   notes?: string;
+  promoCode?: string;
   items?: CartItem[];
 }
 
@@ -355,6 +357,7 @@ export async function POST(req: Request) {
       postal: String(body.postal).trim().slice(0, 20),
       country: String(body.country ?? "US").trim().slice(0, 2).toUpperCase() || "US",
       notes: String(body.notes ?? "").trim().slice(0, 2000),
+      promoCode: String(body.promoCode ?? "").trim().slice(0, 40),
       items,
     });
     createdReference = order.reference;
@@ -375,12 +378,33 @@ export async function POST(req: Request) {
       return response;
     }
     if (!stripe) throw new Error("Stripe is unavailable.");
+    // The order total already includes the promo discount. Apply the same
+    // amount as a one-time coupon so Stripe charges exactly order.total.
+    const discounts =
+      order.discount > 0
+        ? [
+            {
+              coupon: (
+                await stripe.coupons.create(
+                  {
+                    amount_off: Math.round(order.discount * 100),
+                    currency: "usd",
+                    duration: "once",
+                    name: order.discountCode ? `Discount ${order.discountCode}` : "Order discount",
+                  },
+                  { idempotencyKey: `promo-${checkoutAttemptId}` }
+                )
+              ).id,
+            },
+          ]
+        : undefined;
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       payment_method_types: ["card"],
       customer_email: email,
       client_reference_id: order.reference,
       metadata: { orderReference: order.reference },
+      ...(discounts ? { discounts } : {}),
       line_items: items.flatMap((i) => i.lines.map((line) => ({
         quantity: line.qty,
         price_data: {
@@ -426,6 +450,7 @@ export async function POST(req: Request) {
     }
     return response;
   } catch (err) {
+    if (err instanceof PromoCodeError) return NextResponse.json({ error: err.message }, { status: 422 });
     if (err instanceof CheckoutAttemptConflictError) return NextResponse.json({ error: "Your checkout details have changed. Please try again to start a new checkout." }, { status: 409 });
     if (err instanceof InsufficientStockError) return NextResponse.json({ error: err.message }, { status: 409 });
     console.error("checkout error:", err);

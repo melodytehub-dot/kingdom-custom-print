@@ -1,5 +1,6 @@
 import type { OrderStatus, ProductKind, RosterEntry } from "./types";
 import type { Product } from "./types";
+import type { PromoPopupSettings } from "./promo-types";
 
 export interface SiteSettings {
   siteLogo: string;
@@ -23,6 +24,7 @@ export interface SiteSettings {
   contactPhone: string;
   businessAddress: string;
   productionDays: string;
+  promoPopup: PromoPopupSettings;
 }
 
 export interface DashboardStats {
@@ -87,6 +89,8 @@ export interface AdminOrderDetail {
   subtotal: number;
   shipping: number;
   total: number;
+  discountCode: string | null;
+  discountAmount: number;
   createdAt: string;
   paidAt: string | null;
   refundProvider: "stripe" | "paypal" | null;

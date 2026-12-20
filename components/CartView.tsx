@@ -6,6 +6,7 @@ import Link from "next/link";
 import DesignPreviewImage from "@/components/DesignPreviewImage";
 import Trash from "@/components/icons/Trash";
 import ArrowRight from "@/components/icons/ArrowRight";
+import PromoCodeField, { usePromoQuote } from "@/components/PromoCodeField";
 import { CartStorageError, useCart } from "@/lib/cart-context";
 import { useToast } from "@/lib/toast-context";
 import { describeDesign, type CartItem } from "@/lib/types";
@@ -18,11 +19,13 @@ export default function CartView({
   freeThreshold: number;
 }) {
   const { items, hydrated, updateLine, removeItem, addItem, subtotal } = useCart();
+  const promo = usePromoQuote(subtotal);
   const { showToast } = useToast();
   const [removing, setRemoving] = useState<string | null>(null);
 
   const remaining = Math.max(0, freeThreshold - subtotal);
   const qualifies = remaining <= 0 && subtotal > 0;
+  const total = Math.max(0, subtotal - promo.discount) + (qualifies ? 0 : shippingFlat);
 
   const updateCart = (action: () => void) => {
     try {
@@ -122,11 +125,19 @@ export default function CartView({
         <div className="panel panel-pad">
           <h2 className="h3">Summary</h2>
 
+          <PromoCodeField quote={promo} />
+
           <dl className="summary-list">
             <div>
               <dt>Subtotal</dt>
               <dd className="tnum">{money(subtotal)}</dd>
             </div>
+            {promo.discount > 0 ? (
+              <div className="summary-discount">
+                <dt>Discount{promo.code ? ` (${promo.code})` : ""}</dt>
+                <dd className="tnum">&minus;{money(promo.discount)}</dd>
+              </div>
+            ) : null}
             <div>
               <dt>Shipping</dt>
               <dd className="tnum">
@@ -135,7 +146,7 @@ export default function CartView({
             </div>
             <div className="summary-total">
               <dt>Total</dt>
-              <dd className="tnum">{money(subtotal + (qualifies ? 0 : shippingFlat))}</dd>
+              <dd className="tnum">{money(total)}</dd>
             </div>
           </dl>
 

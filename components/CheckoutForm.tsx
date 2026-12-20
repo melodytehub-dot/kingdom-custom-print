@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import DesignPreviewImage from "@/components/DesignPreviewImage";
 import ArrowRight from "@/components/icons/ArrowRight";
+import PromoCodeField, { usePromoQuote } from "@/components/PromoCodeField";
 import { useCart } from "@/lib/cart-context";
 import { describeDesign } from "@/lib/types";
 import type { SiteSettings } from "@/lib/catalog";
@@ -44,6 +45,7 @@ function validate(fields: Fields): Errors {
 
 export default function CheckoutForm({ settings, paymentsReady, paypalReady, account }: { settings: SiteSettings; paymentsReady: boolean; paypalReady: boolean; account: { email: string; name: string } | null }) {
   const { items, hydrated, subtotal } = useCart();
+  const promo = usePromoQuote(subtotal);
 
   const [fields, setFields] = useState<Fields>({
     email: account?.email ?? "",
@@ -72,7 +74,7 @@ export default function CheckoutForm({ settings, paymentsReady, paypalReady, acc
     return settings.shippingFlat;
   }, [subtotal, settings]);
 
-  const total = subtotal + shipping;
+  const total = Math.max(0, subtotal - promo.discount) + shipping;
 
   function set<K extends keyof Fields>(key: K, value: string) {
     setFields((prev) => ({ ...prev, [key]: value }));
@@ -115,7 +117,7 @@ export default function CheckoutForm({ settings, paymentsReady, paypalReady, acc
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...fields, items, checkoutAttemptId: checkoutAttempt.current, paymentMethod }),
+        body: JSON.stringify({ ...fields, items, checkoutAttemptId: checkoutAttempt.current, paymentMethod, promoCode: promo.code }),
       });
       const data = (await res.json()) as {
         url?: string;
@@ -337,6 +339,12 @@ export default function CheckoutForm({ settings, paymentsReady, paypalReady, acc
               <dt>Subtotal</dt>
               <dd className="tnum">{money(subtotal)}</dd>
             </div>
+            {promo.discount > 0 ? (
+              <div className="summary-discount">
+                <dt>Discount{promo.code ? ` (${promo.code})` : ""}</dt>
+                <dd className="tnum">&minus;{money(promo.discount)}</dd>
+              </div>
+            ) : null}
             <div>
               <dt>Shipping</dt>
               <dd className="tnum">{shipping === 0 ? "Free" : money(shipping)}</dd>
@@ -346,6 +354,8 @@ export default function CheckoutForm({ settings, paymentsReady, paypalReady, acc
               <dd className="tnum">{money(total)}</dd>
             </div>
           </dl>
+
+          <PromoCodeField quote={promo} />
 
           <fieldset className="checkout-payment"><legend className="label">Payment method</legend>
             {paymentsReady ? <label className="checkout-payment-option"><input type="radio" name="paymentMethod" checked={paymentMethod === "stripe"} onChange={() => { setPaymentMethod("stripe"); checkoutAttempt.current = null; }} /><span>Credit or debit card (Stripe)</span></label> : null}

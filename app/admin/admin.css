@@ -1282,3 +1282,107 @@
 .builder-starter-card.is-selected { border-color: var(--wp-primary); background: color-mix(in srgb, var(--wp-primary) 8%, #fff); }
 .builder-starter-card strong { font-size: 14px; }
 .builder-starter-card span { font-size: 12px; color: var(--wp-muted); }
+
+/* ---- Promo pop-up ---- */
+.admin-promo-image-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 400px;
+  margin: 8px 0 12px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f7f5f3;
+}
+
+.admin-promo-image-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.settings-form .fieldset .checkbox {
+  margin-bottom: 4px;
+}
+
+.admin-promo-subscribers {
+  margin-top: 4px;
+}
+
+.admin-promo-subscribers summary {
+  cursor: pointer;
+  padding: 6px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.admin-promo-subscribers .table-scroll {
+  margin-top: 8px;
+}
+
+/* ---- Promo code statuses and member discounts ---- */
+.promo-status-active { background: var(--ok); }
+.promo-status-used { background: #26314c; }
+.promo-status-expired { background: var(--muted); }
+.promo-status-revoked { background: var(--danger); }
+.promo-status-none { background: var(--sand); color: var(--ink-2); }
+
+.admin-member-discounts {
+  max-width: 980px;
+}
+
+.member-discount-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  margin: 14px 0 20px;
+  border: 1px solid var(--wp-border, #e1e1e1);
+  border-radius: 8px;
+  background: #f7f7f7;
+}
+
+.member-discount-form .form-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.member-discount-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.member-discount-table {
+  margin-top: 10px;
+}
+
+.member-discount-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.member-discount-actions .link {
+  background: none;
+  border: 0;
+  padding: 0 0 2px;
+  cursor: pointer;
+}
+
+.member-discount-actions .link:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+@media (max-width: 720px) {
+  .member-discount-grid {
+    grid-template-columns: 1fr;
+  }
+}

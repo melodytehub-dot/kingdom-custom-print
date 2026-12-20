@@ -4,6 +4,7 @@ import { requireAdmin } from "../_guard";
 import { getSettings, HomepageContentConflict, saveSettings, type SiteSettings } from "@/lib/catalog";
 import { isHomepageImage, isSafeHomepageLink, parseHomepageContent } from "@/lib/homepage-builder";
 import { mediaExists } from "@/lib/media-storage";
+import { parsePromoPopup } from "@/lib/promo-types";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,14 @@ export async function PUT(req: Request) {
   }
   const image = (value: unknown, fallback: string) => typeof value === "string" && isHomepageImage(value) ? value : fallback;
   const str = (v: unknown, max = 500) => String(v ?? "").slice(0, max);
+  const promoPopup = parsePromoPopup(body.promoPopup ?? current.promoPopup);
+  if (!promoPopup) {
+    return NextResponse.json({ error: "Check the promo pop-up settings and try again." }, { status: 422 });
+  }
+  const promoImage = /^\/api\/product-media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(promoPopup.image);
+  if (promoPopup.image && (!promoImage || !(await mediaExists("product", promoImage[1])))) {
+    return NextResponse.json({ error: "That promo pop-up image is no longer available. Upload it again and save." }, { status: 422 });
+  }
   const numField = (v: unknown, fallback: number, max = 100000) => {
     const n = Number(v);
     if (!Number.isFinite(n) || n < 0) return fallback;
@@ -73,6 +82,7 @@ export async function PUT(req: Request) {
     contactPhone: str(body.contactPhone ?? current.contactPhone, 40),
     businessAddress: str(body.businessAddress ?? current.businessAddress, 200),
     productionDays: str(body.productionDays ?? current.productionDays, 120),
+    promoPopup,
   }, expectedHomepage); } catch (error) {
     if (error instanceof HomepageContentConflict) return NextResponse.json({ error: "Homepage content changed in another session. Reload the page before saving settings." }, { status: 409 });
     throw error;

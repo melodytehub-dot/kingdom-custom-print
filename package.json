@@ -42,6 +42,8 @@
     "qa-storefront": "node scripts/qa-storefront.mjs",
     "qa-payments": "node scripts/qa-payments.mjs",
     "qa-order-payment-replay": "node scripts/qa-order-payment-replay.mjs",
+    "qa-promo-popup": "node scripts/qa-promo-popup.mjs",
+    "qa-promo-ui": "node scripts/qa-promo-ui.mjs",
     "qa-order-privacy": "node scripts/qa-order-privacy.mjs",
     "qa-checkout-idempotency": "node scripts/qa-checkout-idempotency.mjs",
     "qa-order-transitions": "node scripts/qa-order-transitions.mjs",

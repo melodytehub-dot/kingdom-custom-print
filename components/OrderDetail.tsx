@@ -72,6 +72,12 @@ export default function OrderDetail({ order }: { order: OrderSummary }) {
             <dt>Subtotal</dt>
             <dd className="tnum">{money(order.subtotal)}</dd>
           </div>
+          {order.discountAmount > 0 ? (
+            <div>
+              <dt>Discount{order.discountCode ? ` (${order.discountCode})` : ""}</dt>
+              <dd className="tnum">&minus;{money(order.discountAmount)}</dd>
+            </div>
+          ) : null}
           <div>
             <dt>Shipping</dt>
             <dd className="tnum">{order.shipping === 0 ? "Free" : money(order.shipping)}</dd>

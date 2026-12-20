@@ -19,6 +19,7 @@ import "./minimog.css";
 import "./refinements.css";
 import "./skeleton.css";
 import "./kingdom-design.css";
+import "./promo-popup.css";
 import { CartProvider } from "@/lib/cart-context";
 import { DEFAULT_SETTINGS, getCategories, getSettings } from "@/lib/catalog";
 import Header from "@/components/Header";
@@ -28,6 +29,7 @@ import { ToastProvider } from "@/lib/toast-context";
 import MobileTabBar from "@/components/MobileTabBar";
 import PageTransition from "@/components/PageTransition";
 import StorefrontChrome from "@/components/StorefrontChrome";
+import PromoPopup from "@/components/PromoPopup";
 
 // Primary display font for headings and emphasis
 const anton = Anton({
@@ -115,6 +117,7 @@ export default async function RootLayout({
             <main id="main"><PageTransition>{children}</PageTransition></main>
             <StorefrontChrome><Footer /></StorefrontChrome>
             <MobileTabBar />
+            <PromoPopup settings={settings.promoPopup} />
             </WishlistProvider>
           </CartProvider>
         </ToastProvider>

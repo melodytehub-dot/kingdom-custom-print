@@ -110,6 +110,24 @@ button stays hidden until client credentials are set.
 The brand filters currently cover verified styles in the local catalog; the
 VictoryTee designer is a design reference, not a live supplier inventory feed.
 
+## Promo pop-up
+
+`/admin` → Settings → **Promo pop-up** controls a storefront sign-up card. The owner can turn it on or off, upload a banner image (or use the built-in offer banner), edit the heading, description and button labels, choose the code prefix, and set the discount: percentage or fixed amount in USD, optional minimum subtotal (0 allows any purchase), optional end date and a switch for whether sign-ups are open. If no banner image is uploaded, the built-in red banner shows the offer label (for example "25% off"). The pop-up starts switched off until the store enables it.
+
+When a visitor enters their email, the store creates a random one-time code for that offer (for example `WELCOME-K7M3QX`), stores it against their email address and emails it to them through Resend. The code is delivered **only by email** — it is never shown on the pop-up or returned to the browser, and if the email cannot be sent the visitor is asked to try again. Each code keeps the offer terms from when it was issued, works once on any product, and can only be redeemed at checkout using the same email address. Shoppers enter the code in the promo code field in the cart or checkout summary, where the discount is previewed. Paying marks the code used; cancelling an unpaid order leaves it available. A shopper who signs up again while their code is unused receives the same code by email. Subscribers and their code status appear under Settings → **Promo subscribers** with a CSV download.
+
+Registered members (confirmed accounts at `/account`) can be issued a random one-time code (`MEMBER-XXXXXX`) from `/admin` → **Customers → Member discounts**. Pick the member, discount type, value, minimum subtotal and optional expiry date; the code is linked to their account email, emailed to them, and listed with its status (active, used, expired or revoked) with actions to copy or revoke unused codes. Member codes use the same checkout rules and one-time use as pop-up codes.
+
+Existing databases need the new tables and order columns before this version is deployed:
+
+```bash
+npx wrangler d1 execute kingdom-custom-print --remote --file=db/migrations/2026-12-20-promo-popup.sql
+```
+
+Local development rebuilds the schema with `npm run db:local:reset`. The schema itself is in [`db/schema.sqlite.sql`](db/schema.sqlite.sql).
+
+Promo code emails use the existing `RESEND_API_KEY` / `RESEND_FROM` worker secrets (order receipts use the same sender).
+
 ## Deployment
 
 The site runs on Cloudflare Workers with a D1 database and an R2 bucket for
