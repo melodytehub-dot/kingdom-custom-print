@@ -159,7 +159,12 @@ try {
     check("legacy kind links select the matching Style value", (await page.locator(".shop-filter-style select").inputValue()) === "tee" && (await page.locator(".mm-card").count()) === 13);
     await page.locator(".shop-tab").filter({ hasText: "Sweatshirts" }).click();
     await page.waitForURL(/category=sweatshirts/, { timeout: 15000 });
-    await page.waitForTimeout(500);
+    await page.waitForFunction(
+      () => document.querySelectorAll(".mm-card").length === 2 && !location.search.includes("kind="),
+      undefined,
+      { timeout: 15000 }
+    ).catch(() => {});
+    await page.waitForTimeout(450);
     check("changing category clears a conflicting style filter", !page.url().includes("kind=") && (await page.locator(".mm-card").count()) === 2);
 
     // Brand, style, sort and clear.
@@ -286,6 +291,12 @@ try {
     const { context, page } = await open({ width: 390, height: 844 }, { cart: true });
     await page.goto(`${base}/cart`, { waitUntil: "domcontentloaded", timeout: 60000 });
     await page.locator(".cart-row").waitFor({ timeout: 20000 });
+    if (!allowMissing) {
+      await page.waitForFunction(() => {
+        const img = document.querySelector(".cart-thumb img");
+        return Boolean(img && img.complete && img.naturalWidth > 0);
+      }, undefined, { timeout: 15000 }).catch(() => {});
+    }
     const order = await page.evaluate(() => {
       const top = (selector) => Math.round(document.querySelector(selector)?.getBoundingClientRect().top ?? -1);
       const img = document.querySelector(".cart-thumb img");
