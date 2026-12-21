@@ -65,12 +65,12 @@ export default async function ProductPage({ params, searchParams }: Params) {
 
       {related.length ? (
         <section className="minimog-container" style={{ paddingBlock: "60px", borderTop: "1px solid var(--minimog-border)" }}>
-          <div className="mm-section-head" style={{ textAlign: "left", display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: "30px" }}>
+          <div className="mm-section-head pdp-related-head">
             <div>
               <span className="mm-card-cat">You May Also Like</span>
-              <h2 className="mm-section-title" style={{ margin: "4px 0 0" }}>Related Products</h2>
+              <h2 className="mm-section-title">Related Products</h2>
             </div>
-            <Link href="/shop" className="mm-btn mm-btn-outline" style={{ height: "38px", padding: "0 20px" }}>
+            <Link href="/shop" className="mm-btn mm-btn-outline">
               Shop all products
             </Link>
           </div>

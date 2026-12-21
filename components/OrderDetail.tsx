@@ -1,5 +1,5 @@
 import DesignPreviewImage from "@/components/DesignPreviewImage";
-import { describeDesign } from "@/lib/types";
+import { describeDesign, previewImageFor } from "@/lib/types";
 import type { OrderSummary } from "@/lib/orders";
 
 function money(n: number) {
@@ -25,7 +25,7 @@ export default function OrderDetail({ order }: { order: OrderSummary }) {
           {order.items.map((item, i) => (
             <li key={i} className="order-item">
               <div className="order-thumb">
-                <DesignPreviewImage src={item.previewFront ?? item.previewBack} alt={`${item.productName} in ${item.colorName}${item.saleMode === "ready-made" ? "" : " with your design"}`} kind={item.productKind} color={item.colorHex} />
+                <DesignPreviewImage src={previewImageFor(item)} alt={`${item.productName} in ${item.colorName}${item.saleMode === "ready-made" ? "" : " with your design"}`} kind={item.productKind} color={item.colorHex} />
               </div>
 
               <div className="grow">

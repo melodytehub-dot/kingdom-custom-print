@@ -61,10 +61,17 @@ These drive a real Chrome instance against a running dev server.
 ```bash
 node scripts/qa-audit.mjs        # responsive, overflow, a11y and console audit
 node scripts/qa-cart-flow.mjs    # design -> cart -> reprice -> checkout
+node scripts/qa-shop-layout.mjs  # shop header/tabs/filters, mobile cart order and image fallbacks
 QA_ADMIN_PASSWORD=... node scripts/qa-admin-flow.mjs   # admin sign-in
 ```
 
 `qa-audit.mjs` writes screenshots to `/tmp/qa` for each route and viewport.
+
+The shop page uses a sliding category tab strip (`components/ShopTabs.tsx`) and
+a Brand / Style / Sort toolbar (`components/ShopFilters.tsx`) while keeping the
+existing `category`, `kind`, `brand`, `sort` and `q` query parameters. Cart and
+checkout previews show the saved design proof for the printed side and fall back
+to the real product photograph for the chosen colour when no proof is available.
 
 ## Pricing
 

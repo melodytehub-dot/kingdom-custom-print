@@ -60,6 +60,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .mm-tabs { margin: 0 0 28px; }
 .mm-tabs-inner { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
 .mm-tab-btn { min-height: 44px; padding: 10px 18px; font-size: 13px; text-transform: none; border-bottom: 2px solid transparent; }
+.mm-tab-btn::after { display: none; }
 .mm-tab-btn.active { border-bottom-color: var(--red); color: var(--red); }
 .mm-product-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 24px; }
 @media (max-width: 600px) { .mm-product-grid.is-single { grid-template-columns: minmax(0, 1fr); max-width: 400px; margin-inline: auto; } }
@@ -184,7 +185,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .mm-card-swatches { gap: 5px; align-content: start; }
   .mm-swatch-dot { width: 32px; height: 32px; border-width: 3px; }
   .mm-card-bottom-btn { font-size: 11px; padding-inline: 6px; gap: 4px; white-space: nowrap; }
-  .filter-chips { width: 100%; margin: 0; padding: 0; }
   .mm-categories-grid { gap: 12px; }
   .mm-category-name { font-size: 10px; }
   .mm-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 20px; }
@@ -403,10 +403,6 @@ main#main { min-height: calc(100svh - var(--header-h)); }
   .mm-colour-intro-copy p { margin: 0; max-width: 29ch; font-size: 14px; }
   .mm-colour-link { margin-top: 12px; }
 }
-.shop-brand-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: -14px; margin-bottom: 26px; font-size: 13px; }
-.shop-brand-filter > span { margin-right: 8px; font-weight: 700; }
-.shop-brand-filter a { padding: 8px 14px; background: #f2f2f2; color: #1a1a1a; text-decoration: none; }
-.shop-brand-filter a[aria-current="page"] { background: #141414; color: #fff; }
 @media (max-width: 768px) {
   .mm-category-strip { grid-template-columns: repeat(7, minmax(78px, 1fr)); gap: 6px; padding-block: 12px; overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: x proximity; }
   .mm-category-link { font-size: 10px; min-height: 92px; text-align: center; line-height: 1.2; }

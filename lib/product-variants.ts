@@ -1,4 +1,5 @@
 import variants from "./product-variant-manifest.json";
+import { printedCatalogImage } from "./printed-catalog";
 
 const capColors: Record<string, string> = {
   white: "#FFFFFF",
@@ -24,4 +25,18 @@ export function productVariantImage(productSlug: string, colorSlug: string, hex:
   const expected = (variants as Record<string, Record<string, string>>)[productSlug]?.[colorSlug];
   if (!expected || expected.toLowerCase() !== hex.toLowerCase()) return null;
   return `/img/printed-catalog/${productSlug}/${colorSlug}${view === "back" ? "-back" : ""}.webp?v=variant-2`;
+}
+
+/** Real product photograph for a catalog color, used when no design preview exists. */
+export function productPhotoFallback(
+  productSlug: string,
+  colorSlug: string,
+  colorHex: string,
+  view: "front" | "back" = "front"
+): string | null {
+  return (
+    productVariantImage(productSlug, colorSlug, colorHex, view) ??
+    printedCatalogImage(productSlug, colorSlug) ??
+    null
+  );
 }

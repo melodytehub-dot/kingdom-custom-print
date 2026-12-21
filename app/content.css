@@ -119,6 +119,10 @@
   width: 100%;
 }
 
+.contact-form > .banner-note {
+  width: 100%;
+}
+
 .contact-form .btn {
   align-self: flex-start;
 }

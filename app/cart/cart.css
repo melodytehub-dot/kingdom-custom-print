@@ -543,10 +543,17 @@
     grid-template-columns: 1fr;
   }
 
-  .cart-summary,
   .checkout-side {
     order: -1;
   }
+}
+
+.cart-head h1,
+.checkout-main h1 {
+  font-family: var(--font-figtree), sans-serif;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
 }
 
 @media (max-width: 560px) {
@@ -586,7 +593,10 @@
     text-align: left;
   }
 
-  .cart-summary,
+  .cart-summary {
+    position: static;
+  }
+
   .checkout-side {
     position: static;
   }

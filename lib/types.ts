@@ -255,6 +255,24 @@ export const ADMIN_ORDER_TRANSITIONS: Partial<Record<OrderStatus, OrderStatus[]>
   in_production: ["shipped"],
 };
 
+/** Product thumbnail for cart, checkout and order rows: show the printed side. */
+export function previewImageFor(item: {
+  previewFront?: string | null;
+  previewBack?: string | null;
+  sidesUsed?: GarmentSide[];
+  design?: { front?: unknown[]; back?: unknown[] } | null;
+  saleMode?: "customizable" | "ready-made" | null;
+}): string | null {
+  const front = item.previewFront ?? null;
+  const back = item.previewBack ?? null;
+  if (!front && !back) return null;
+  if (item.saleMode === "ready-made") return front ?? back;
+  const hasFront = item.sidesUsed ? item.sidesUsed.includes("front") : Boolean(item.design?.front?.length);
+  const hasBack = item.sidesUsed ? item.sidesUsed.includes("back") : Boolean(item.design?.back?.length);
+  if (!hasFront && hasBack && back) return back;
+  return front ?? back;
+}
+
 /** Brief text summary of a design, shown on order rows and in the cart. */
 export function describeDesign(design: Design | null | undefined): string {
   if (!design || !Array.isArray(design.front) || !Array.isArray(design.back)) return "Design details unavailable";

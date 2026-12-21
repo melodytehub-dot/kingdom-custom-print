@@ -9,7 +9,8 @@ import ArrowRight from "@/components/icons/ArrowRight";
 import PromoCodeField, { usePromoQuote } from "@/components/PromoCodeField";
 import { CartStorageError, useCart } from "@/lib/cart-context";
 import { useToast } from "@/lib/toast-context";
-import { describeDesign, type CartItem } from "@/lib/types";
+import { describeDesign, previewImageFor, type CartItem } from "@/lib/types";
+import { productPhotoFallback } from "@/lib/product-variants";
 
 export default function CartView({
   shippingFlat,
@@ -207,12 +208,18 @@ function CartRow({
   onQty: (label: string, qty: number) => void;
   onRemove: () => void;
 }) {
-  const preview = item.previewFront ?? item.previewBack;
+  const preview = previewImageFor(item);
 
   return (
     <li className={`cart-row${busy ? " is-busy" : ""}`}>
       <div className="cart-thumb">
-        <DesignPreviewImage src={preview} alt={`${item.productName} in ${item.colorName}${item.saleMode === "ready-made" ? "" : " with your design"}`} kind={item.productKind} color={item.colorHex} />
+        <DesignPreviewImage
+          src={preview}
+          alt={`${item.productName} in ${item.colorName}${item.saleMode === "ready-made" ? "" : " with your design"}`}
+          kind={item.productKind}
+          color={item.colorHex}
+          fallbackSrc={productPhotoFallback(item.productSlug, item.colorSlug, item.colorHex)}
+        />
       </div>
 
       <div className="cart-info">

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import ProductCard from "@/components/ProductCard";
-import { lowestPrintedUnit, lowestUnitPrice } from "@/lib/pricing";
-import ShopSort from "@/components/ShopSort";
-import { getProducts, getCategories } from "@/lib/catalog";
+import { formatUSD, lowestPrintedUnit, lowestUnitPrice } from "@/lib/pricing";
+import ShopTabs, { type ShopTab } from "@/components/ShopTabs";
+import ShopFilters from "@/components/ShopFilters";
+import { DEFAULT_SETTINGS, getCategories, getProducts, getSettings } from "@/lib/catalog";
 import { brandForProduct, PRODUCT_BRANDS } from "@/lib/product-brands";
 
 export const revalidate = 60;
@@ -13,12 +14,38 @@ export const metadata = {
     "Shop apparel and accessories, including ready-to-wear products and styles you can customize.",
 };
 
-const KIND_FILTERS = [
-  { value: "tee", label: "Short Sleeve" },
-  { value: "polo", label: "Polo Shirts" },
-  { value: "longsleeve", label: "Long Sleeve" },
-  { value: "fleece", label: "Hoodies & Fleece" },
+const KIND_GROUPS = [
+  {
+    label: "Tops",
+    options: [
+      { value: "tee", label: "Short Sleeve Tees" },
+      { value: "longsleeve", label: "Long Sleeve Tees" },
+      { value: "polo", label: "Polo Shirts" },
+    ],
+  },
+  {
+    label: "Fleece",
+    options: [
+      { value: "hoodie", label: "Hoodies" },
+      { value: "crew", label: "Crewnecks" },
+      { value: "fleece", label: "Hoodies & Crewnecks" },
+    ],
+  },
+  {
+    label: "Accessories",
+    options: [
+      { value: "cap", label: "Caps" },
+      { value: "tote", label: "Totes" },
+      { value: "mug", label: "Mugs" },
+    ],
+  },
 ];
+
+const VALID_KINDS = new Set(KIND_GROUPS.flatMap((group) => group.options.map((option) => option.value)));
+const VALID_SORTS = new Set(["featured", "price-asc", "price-desc", "name"]);
+
+const matchesKind = (product: { kind: string }, kind: string) =>
+  kind === "fleece" ? product.kind === "hoodie" || product.kind === "crew" : product.kind === kind;
 
 export default async function ShopPage({
   searchParams,
@@ -26,35 +53,37 @@ export default async function ShopPage({
   searchParams: Promise<{ category?: string; kind?: string; brand?: string; sort?: string; q?: string }>;
 }) {
   const params = await searchParams;
-  const [allCategories, allProducts] = await Promise.all([
+  const [allCategories, allProducts, settings] = await Promise.all([
     getCategories(),
     getProducts(),
+    getSettings().catch(() => DEFAULT_SETTINGS),
   ]);
-  const categories = allCategories;
-  // Polo is already a precise garment-type filter below. Showing the matching
-  // catalog category beside it produced two indistinguishable "Polo Shirts"
-  // controls on narrow screens.
-  const filterCategories = categories.filter(
-    (category) => !/(^|[-\s])polo(s)?([-\s]|$)/i.test(`${category.slug} ${category.name}`)
-  );
 
-  const activeCategory = params.category ?? "";
-  const activeKind = params.kind ?? "";
+  const activeCategory = allCategories.some((category) => category.slug === params.category)
+    ? (params.category ?? "")
+    : "";
+  const activeKind = VALID_KINDS.has(params.kind ?? "") ? (params.kind as string) : "";
   const activeBrand = PRODUCT_BRANDS.find((brand) => brand.slug === params.brand)?.slug ?? "";
-
+  const sort = VALID_SORTS.has(params.sort ?? "") ? (params.sort as string) : "featured";
   const query = (params.q ?? "").trim().slice(0, 200);
+
   let products = allProducts;
   if (query) {
     const words = query.toLowerCase().split(/\s+/);
-    products = products.filter((p) => words.every((word) => `${p.name} ${p.styleCode} ${p.blurb} ${p.categoryName} ${p.material} ${brandForProduct(p)?.name ?? ""}`.toLowerCase().includes(word)));
+    products = products.filter((p) =>
+      words.every((word) =>
+        `${p.name} ${p.styleCode} ${p.blurb} ${p.categoryName} ${p.material} ${brandForProduct(p)?.name ?? ""}`
+          .toLowerCase()
+          .includes(word)
+      )
+    );
   }
-  
   if (activeCategory) products = products.filter((p) => p.categorySlug === activeCategory);
-  if (activeKind) products = products.filter((p) => activeKind === "fleece" ? p.kind === "hoodie" || p.kind === "crew" : p.kind === activeKind);
+  if (activeKind) products = products.filter((p) => matchesKind(p, activeKind));
   if (activeBrand) products = products.filter((p) => brandForProduct(p)?.slug === activeBrand);
 
-  const sort = params.sort ?? "featured";
-  const sortPrice = (product: typeof allProducts[number]) => (product.saleMode === "ready-made" ? lowestUnitPrice(product) : lowestPrintedUnit(product)) ?? product.basePrice;
+  const sortPrice = (product: (typeof allProducts)[number]) =>
+    (product.saleMode === "ready-made" ? lowestUnitPrice(product) : lowestPrintedUnit(product)) ?? product.basePrice;
   products = [...products].sort((a, b) => {
     if (sort === "price-asc") return sortPrice(a) - sortPrice(b);
     if (sort === "price-desc") return sortPrice(b) - sortPrice(a);
@@ -62,127 +91,127 @@ export default async function ShopPage({
     return Number(b.featured) - Number(a.featured) || a.sortOrder - b.sortOrder;
   });
 
-  const buildHref = (next: { category?: string; kind?: string; brand?: string; sort?: string }) => {
-    const q = new URLSearchParams();
-    if (query) q.set("q", query);
-    const category = next.category ?? activeCategory;
-    const kind = next.kind ?? activeKind;
-    const brand = next.brand ?? activeBrand;
-    const s = next.sort ?? sort;
-    if (category) q.set("category", category);
-    if (kind) q.set("kind", kind);
-    if (brand) q.set("brand", brand);
-    if (s && s !== "featured") q.set("sort", s);
-    const qs = q.toString();
-    return qs ? `/shop?${qs}` : "/shop";
+  const buildHref = (overrides: Partial<{ category: string; kind: string; brand: string; sort: string }>) => {
+    const next = {
+      q: query,
+      category: activeCategory,
+      kind: activeKind,
+      brand: activeBrand,
+      sort: sort === "featured" ? "" : sort,
+      ...overrides,
+    };
+    const qs = new URLSearchParams();
+    if (next.q) qs.set("q", next.q);
+    if (next.category) qs.set("category", next.category);
+    if (next.kind) qs.set("kind", next.kind);
+    if (next.brand) qs.set("brand", next.brand);
+    if (next.sort && next.sort !== "featured") qs.set("sort", next.sort);
+    const stringified = qs.toString();
+    return stringified ? `/shop?${stringified}` : "/shop";
   };
 
-  const activeCategoryName = categories.find((c) => c.slug === activeCategory)?.name;
-  const hasFilters = Boolean(activeCategory || activeKind || activeBrand || query);
+  const activeCategoryMeta = allCategories.find((category) => category.slug === activeCategory);
+  const activeCategoryName = activeCategoryMeta?.name;
+  const filtered = Boolean(activeCategory || activeKind || activeBrand || query);
+  const hasFilters = filtered;
+
+  const eyebrow = query ? "Search results" : activeCategoryName ?? "All Products";
+  const heading = query
+    ? `Results for “${query}”`
+    : activeCategoryName
+      ? `Shop ${activeCategoryName}`
+      : "Find Your Next Favorite";
+  const intro = query
+    ? "Browse the matching products below, or refine the results with the filters."
+    : activeCategoryMeta?.description?.trim() ||
+      "Shop ready-to-wear styles or choose a blank and make it your own.";
+
+  const tabs: ShopTab[] = [
+    {
+      key: "all",
+      label: "All Products",
+      count: allProducts.length,
+      active: !activeCategory,
+      href: buildHref({ category: "", kind: "" }),
+    },
+    ...allCategories.map((category) => ({
+      key: category.slug,
+      label: category.name,
+      count: allProducts.filter((product) => product.categorySlug === category.slug).length,
+      active: activeCategory === category.slug,
+      href: buildHref({ category: category.slug, kind: "" }),
+    })),
+  ];
+
+  const freeThreshold = settings.freeShippingThreshold > 0
+    ? formatUSD(settings.freeShippingThreshold).replace(/\.00$/, "")
+    : "";
 
   return (
-    <div className="mm-shop-page" style={{ paddingBottom: "80px" }}>
-      <div className="minimog-container" style={{ paddingTop: "30px", marginBottom: "30px" }}>
-        <span className="mm-hero-tag" style={{ marginBottom: "12px" }}>
-          {activeCategoryName ?? "All Products"}
-        </span>
-        <h1 style={{ fontSize: "36px", letterSpacing: "1px", margin: "6px 0 12px" }}>
-          {query ? `Results for “${query}”` : activeCategoryName ? `Shop ${activeCategoryName}` : "Find Your Next Favorite"}
-        </h1>
-        <p style={{ color: "var(--minimog-text)", maxWidth: "600px", margin: 0 }}>
-          Shop ready-to-wear styles or choose a blank and make it your own.
-        </p>
-      </div>
-
-      <div className="minimog-container" style={{ marginBottom: "30px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px", paddingBottom: "20px", borderBottom: "1px solid var(--minimog-border)" }}>
-          <div className="filter-chips" role="group" aria-label="Filter by category or product type">
-            <Link
-              href={buildHref({ category: "", kind: "" })}
-              className={`chip${!activeCategory && !activeKind ? " is-active" : ""}`}
-              style={{
-                padding: "8px 18px",
-                fontSize: "13px",
-                fontWeight: 600,
-                textTransform: "capitalize",
-                background: !activeCategory && !activeKind ? "var(--minimog-black)" : "var(--minimog-bg-grey)",
-                color: !activeCategory && !activeKind ? "#fff" : "var(--minimog-black)",
-                borderRadius: 0,
-                textDecoration: "none"
-              }}
-              aria-current={!activeCategory && !activeKind ? "true" : undefined}
-            >
-              All Products ({allProducts.length})
-            </Link>
-            {filterCategories.map((category) => {
-              const active = activeCategory === category.slug && !activeKind;
-              const catCount = allProducts.filter((p) => p.categorySlug === category.slug).length;
-              return (
-                <Link
-                  key={category.slug}
-                  href={buildHref({ category: category.slug, kind: "" })}
-                  className={`chip${active ? " is-active" : ""}`}
-                  style={{
-                    padding: "8px 18px",
-                    fontSize: "13px",
-                    fontWeight: 600,
-                    textTransform: "capitalize",
-                    background: active ? "var(--minimog-black)" : "var(--minimog-bg-grey)",
-                    color: active ? "#fff" : "var(--minimog-black)",
-                    borderRadius: 0,
-                    textDecoration: "none"
-                  }}
-                  aria-current={active ? "true" : undefined}
-                >
-                  {category.name} ({catCount})
-                </Link>
-              );
-            })}
-            {KIND_FILTERS.map((kind) => {
-              const active = activeKind === kind.value && !activeCategory;
-              const kindCount = allProducts.filter((p) => kind.value === "fleece" ? p.kind === "hoodie" || p.kind === "crew" : p.kind === kind.value).length;
-              return (
-                <Link
-                  key={kind.value}
-                  href={buildHref({ category: "", kind: kind.value })}
-                  className={`chip${active ? " is-active" : ""}`}
-                  style={{
-                    padding: "8px 18px",
-                    fontSize: "13px",
-                    fontWeight: 600,
-                    textTransform: "capitalize",
-                    background: active ? "var(--minimog-black)" : "var(--minimog-bg-grey)",
-                    color: active ? "#fff" : "var(--minimog-black)",
-                    borderRadius: 0,
-                    textDecoration: "none"
-                  }}
-                  aria-current={active ? "true" : undefined}
-                >
-                  {kind.label} ({kindCount})
-                </Link>
-              );
-            })}
+    <div className="mm-shop-page shop-page" style={{ paddingBottom: "80px" }}>
+      <header className="wrap shop-head-wrap">
+        <div className="shop-head">
+          <div className="shop-head-copy">
+            <span className="kcp-eyebrow">{eyebrow}</span>
+            <h1 className="wrap-anywhere">{heading}</h1>
+            <p>{intro}</p>
           </div>
-
-          <ShopSort current={sort} />
+          <div className="shop-head-facts">
+            <div className="shop-fact">
+              <strong>{products.length}</strong>
+              <span>
+                {filtered
+                  ? `of ${allProducts.length} products`
+                  : products.length === 1
+                    ? "product to explore"
+                    : "products to explore"}
+              </span>
+            </div>
+            {freeThreshold ? (
+              <div className="shop-fact">
+                <strong>{freeThreshold}+</strong>
+                <span>free US shipping</span>
+              </div>
+            ) : null}
+          </div>
         </div>
-      </div>
+      </header>
 
-      <nav className="minimog-container shop-brand-filter" aria-label="Shop by brand">
-        <span>Brand</span>
-        <Link href={buildHref({ brand: "" })} aria-current={!activeBrand ? "page" : undefined}>All brands</Link>
-        {PRODUCT_BRANDS.map((brand) => <Link key={brand.slug} href={buildHref({ brand: brand.slug })} aria-current={activeBrand === brand.slug ? "page" : undefined}>{brand.name}</Link>)}
-      </nav>
-
-      {hasFilters && (activeCategory || activeKind || activeBrand) ? (
-        <div className="minimog-container" style={{ marginBottom: "20px" }}>
-          <Link href="/shop" style={{ fontSize: "13px", color: "var(--minimog-primary)", fontWeight: 600 }}>
-            ✕ Clear all filters
-          </Link>
+      <section className="wrap shop-controls" aria-label="Browse and filter products">
+        <ShopTabs tabs={tabs} />
+        <div className="shop-tools">
+          <p className="shop-results" role="status">
+            {filtered ? (
+              <>
+                <strong>{products.length}</strong> of {allProducts.length} products
+              </>
+            ) : (
+              <>
+                <strong>{products.length}</strong> {products.length === 1 ? "product" : "products"}
+              </>
+            )}
+            {hasFilters ? (
+              <>
+                <span className="shop-results-sep" aria-hidden="true">
+                  ·
+                </span>
+                <Link href="/shop" className="shop-clear">
+                  Clear filters
+                </Link>
+              </>
+            ) : null}
+          </p>
+          <ShopFilters
+            kind={activeKind}
+            brand={activeBrand}
+            sort={sort}
+            brandOptions={PRODUCT_BRANDS.map((brand) => ({ value: brand.slug, label: brand.name }))}
+            kindGroups={KIND_GROUPS}
+          />
         </div>
-      ) : null}
+      </section>
 
-      <section className="minimog-container" aria-label="Products">
+      <section className="wrap shop-grid" aria-label="Products">
         {products.length ? (
           <ul className={`mm-product-grid${products.length === 1 ? " is-single" : ""}`}>
             {products.map((p, i) => (
@@ -192,13 +221,8 @@ export default async function ShopPage({
             ))}
           </ul>
         ) : (
-          <div className="state">
-            <svg
-              className="state-icon"
-              viewBox="0 0 48 48"
-              fill="none"
-              aria-hidden="true"
-            >
+          <div className="state shop-empty">
+            <svg className="state-icon" viewBox="0 0 48 48" fill="none" aria-hidden="true">
               <path
                 d="M8 14h32l-3 24a4 4 0 0 1-4 3.5H15A4 4 0 0 1 11 38z"
                 stroke="currentColor"
@@ -207,10 +231,10 @@ export default async function ShopPage({
               />
               <path d="M17 20v-5a7 7 0 0 1 14 0v5" stroke="currentColor" strokeWidth="2" />
             </svg>
-            <h2 className="h3">No blanks match those filters</h2>
-            <p>Try a different product type, or view everything we publish.</p>
+            <h2 className="h3">{query ? "No products match that search" : "No blanks match those filters"}</h2>
+            <p>Try a different filter, or browse every product in the shop.</p>
             <Link href="/shop" className="btn">
-              View all blanks
+              View all products
             </Link>
           </div>
         )}
