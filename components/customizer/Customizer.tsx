@@ -1569,6 +1569,7 @@ export default function Customizer({
     if (step === "quantity") {
       return (
         <QuantityPanel
+          colorSlug={mockup.slug}
           product={product}
           lines={lines}
           quantity={quantity}

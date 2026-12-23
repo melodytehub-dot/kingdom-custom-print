@@ -1,5 +1,6 @@
 "use client";
 
+import { useStock } from "@/components/useStock";
 import Link from "next/link";
 import Image from "next/image";
 import type { ReactNode } from "react";
@@ -1075,6 +1076,7 @@ export function SavedPanel({
 
 export function QuantityPanel({
   product,
+  colorSlug,
   lines,
   quantity,
   quote,
@@ -1084,6 +1086,7 @@ export function QuantityPanel({
   onEditRoster,
 }: {
   product: Product;
+  colorSlug: string;
   lines: Record<string, number>;
   quantity: number;
   quote: PriceQuote;
@@ -1092,6 +1095,7 @@ export function QuantityPanel({
   onFill: (label: string) => void;
   onEditRoster: () => void;
 }) {
+  const { stockText } = useStock(product.id, colorSlug);
   const groups = splitSizeGroups(product.sizes);
   const sizeGroups = [
     { key: "adult", title: "Adult Sizes", sizes: groups.adult },
@@ -1126,6 +1130,7 @@ export function QuantityPanel({
                 <div key={s.label} className={`rot-size${qty > 0 ? " has-qty" : ""}`}>
                   <label htmlFor={`q-${s.label}`}>
                     {display}
+                    <small className="variant-stock">{stockText(s.label, qty)}</small>
                     {s.surcharge > 0 ? <small>+{formatUSD(s.surcharge)}</small> : null}
                   </label>
                   <div className="rot-stepper">

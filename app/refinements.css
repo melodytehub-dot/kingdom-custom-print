@@ -412,3 +412,5 @@ main#main { min-height: calc(100svh - var(--header-h)); }
   .pdp-thumb { width: 72px; }
   .pdp-thumb .product-photography { width: 64px; height: 64px; }
 }
+
+.size-label .variant-stock, .rot-size .variant-stock, .cart-size-label .variant-stock { display:block; font-size:12px; font-weight:500; color:#48545a; line-height:1.35; white-space:normal; overflow-wrap:anywhere; }

@@ -7,7 +7,6 @@ export type ShopTab = {
   key: string;
   label: string;
   href: string;
-  count: number;
   active: boolean;
 };
 
@@ -150,13 +149,9 @@ export default function ShopTabs({ tabs }: { tabs: ShopTab[] }) {
                   href={tab.href}
                   className={`shop-tab${tab.active ? " is-active" : ""}`}
                   aria-current={tab.active ? "page" : undefined}
-                  aria-label={`${tab.label} — ${tab.count} product${tab.count === 1 ? "" : "s"}`}
                   scroll={false}
                 >
                   <span className="shop-tab-label">{tab.label}</span>
-                  <span className="shop-tab-count" aria-hidden="true">
-                    {tab.count}
-                  </span>
                 </Link>
               ))}
             </div>

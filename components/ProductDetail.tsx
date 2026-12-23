@@ -1,6 +1,7 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { useStock } from "@/components/useStock";
+import { Suspense, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -21,19 +22,6 @@ export default function ProductDetail({ product, initialColor = "" }: { product:
   const { addItem } = useCart();
   const [cartError, setCartError] = useState("");
   const readyMade = product.saleMode === "ready-made";
-  const [availability, setAvailability] = useState<{ color: string; size: string; available: number; counted: boolean }[] | null>(null);
-  const [availabilityError, setAvailabilityError] = useState(false);
-  useEffect(() => {
-    if (!readyMade) return;
-    const controller = new AbortController();
-    fetch(`/api/products/${product.id}/availability`, { cache: "no-store", signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) throw new Error("Availability unavailable");
-        const data = await response.json() as { options: { color: string; size: string; available: number; counted: boolean }[] };
-        setAvailability(data.options);
-      }).catch(() => { if (!controller.signal.aborted) setAvailabilityError(true); });
-    return () => controller.abort();
-  }, [product.id, readyMade]);
   const firstColor = product.colors[0];
 
   const [colorSlug, setColorSlug] = useState(product.colors.find(c => c.slug === initialColor)?.slug ?? firstColor?.slug ?? "");
@@ -94,8 +82,7 @@ export default function ProductDetail({ product, initialColor = "" }: { product:
     [product, readyMade]
   );
 
-  const availableFor = (label: string) => availability?.find(option => option.color === color?.slug && option.size === label)?.available ?? 0;
-  const countedFor = (label: string) => availability?.find(option => option.color === color?.slug && option.size === label)?.counted ?? false;
+  const { availability, availabilityError, availableFor, stockText } = useStock(product.id, colorSlug);
   const canCustomize = totalQty > 0 && (!readyMade || Boolean(availability && sizeLines.every(line => line.qty <= availableFor(line.label))));
 
   function setQty(label: string, value: number) {
@@ -210,10 +197,10 @@ export default function ProductDetail({ product, initialColor = "" }: { product:
               >
                 <label htmlFor={`qty-${s.label}`} className="size-label">
                   {s.label}
-                  {readyMade && availability && availableFor(s.label) === 0 ? <span className="size-add">{countedFor(s.label) ? "Sold out" : "Not yet available"}</span> : null}
                   {s.surcharge > 0 ? (
                     <span className="size-add">+{formatUSD(s.surcharge)}</span>
                   ) : null}
+                  <small id={`stock-${s.label}`} className="variant-stock">{stockText(s.label, lines[s.label] ?? 0)}</small>
                 </label>
                 <div className="size-stepper">
                   <button
@@ -226,6 +213,7 @@ export default function ProductDetail({ product, initialColor = "" }: { product:
                   </button>
                   <input
                     id={`qty-${s.label}`}
+                    aria-describedby={`stock-${s.label}`}
                     type="number"
                     inputMode="numeric"
                     min={0}

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { inventoryEnabled } from "@/lib/inventory-reservations";
 import { sql } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -7,7 +8,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!Number.isSafeInteger(id) || id < 1) return NextResponse.json({ error: "Product not found." }, { status: 404 });
   try {
     const [product] = await sql<{ sale_mode: string }[]>`SELECT sale_mode FROM products WHERE id = ${id} AND active = true`;
-    if (!product || product.sale_mode !== "ready-made") return NextResponse.json({ error: "Product not found." }, { status: 404 });
+    if (!product) return NextResponse.json({ error: "Product not found." }, { status: 404 });
+    if (product.sale_mode !== "ready-made" && !(await inventoryEnabled())) {
+      return NextResponse.json({ options: [] }, { headers: { "Cache-Control": "no-store" } });
+    }
     const rows = await sql<{ color: string; size: string; available: number; counted: boolean }[]>`
       SELECT c.slug AS color, s.label AS size,
         (stock.product_id IS NOT NULL) AS counted,

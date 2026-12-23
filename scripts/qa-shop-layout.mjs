@@ -120,6 +120,19 @@ try {
         swatchCut,
       };
     });
+    const tiles = await page.locator(".shop-directory > a").evaluateAll(links =>
+      links.map(link => {
+        const { x, y, width } = link.getBoundingClientRect();
+        return { x, y, width, name: link.textContent.trim() };
+      })
+    );
+    check("Shop starts with T-Shirts and hides totals", tiles[0]?.name === "T-Shirts" &&
+      await page.locator(".shop-tab-count, .shop-head-facts").count() === 0);
+    if (width < 800) {
+      check(`Full-width lead tile with paired categories at ${width}px`,
+        tiles.length >= 3 && tiles[0].width >= 2 * tiles[1].width &&
+        tiles[1].y === tiles[2].y && tiles[1].x < tiles[2].x);
+    }
     check(`shop has no horizontal overflow at ${width}px`, layout.overflow <= 1, `${layout.overflow}px`);
     check(`shop header keeps side gutters at ${width}px`, layout.headLeft >= 12 && layout.headRight <= width - 12, `${layout.headLeft}..${layout.headRight}`);
     check(`shop header stays compact at ${width}px`, width >= 820 ? layout.headHeight <= 230 : layout.headHeight <= 300, `${layout.headHeight}px`);
@@ -145,13 +158,13 @@ try {
     check("sliding indicator lands on the selected tab", await indicatorAligned(page));
     check("category tab filters the product grid", (await page.locator(".mm-card").count()) === 2, `${await page.locator(".mm-card").count()} cards`);
     check("category header reflects the active collection", (await page.locator(".shop-head h1").innerText()) === "Shop Sweatshirts" && (await page.locator(".shop-head .kcp-eyebrow").innerText()) === "Sweatshirts");
-    check("header summary shows the filtered count", /2\s+of\s+20\s+products/i.test((await page.locator(".shop-head-facts").innerText()).replace(/\s+/g, " ")));
+    check("Product counts are hidden", await page.locator(".shop-tab-count, .shop-head-facts").count() === 0);
     await page.locator(".shop-tab").filter({ hasText: "T-Shirts" }).click();
     await page.waitForURL(/category=t-shirts/, { timeout: 15000 });
     await page.waitForFunction(() => document.querySelectorAll(".mm-card").length === 14);
     await page.waitForTimeout(450);
     check("sliding indicator follows a second tab change", await indicatorAligned(page));
-    check("T-Shirts tab shows 14 products in one line", await page.locator(".shop-tab.is-active").evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+    check("T-Shirts tab fits in one line", await page.locator(".shop-tab.is-active").evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
 
     // Style source resets when changing category through a tab.
     await page.goto(`${base}/shop?kind=tee`, { waitUntil: "domcontentloaded" });
@@ -173,7 +186,7 @@ try {
     await page.locator(".shop-filter-brand select").selectOption("gildan");
     await page.waitForURL(/brand=gildan/, { timeout: 15000 });
     await page.waitForFunction(() => document.querySelectorAll(".mm-card").length === 4);
-    check("brand filter narrows the grid", (await page.locator(".shop-filter-brand select").inputValue()) === "gildan" && /4\s+of\s+20\s+products/i.test((await page.locator(".shop-results").innerText()).replace(/\s+/g, " ")));
+    check("brand filter narrows the grid", (await page.locator(".shop-filter-brand select").inputValue()) === "gildan" && (await page.locator(".mm-card").count()) === 4);
     await page.locator(".shop-filter-style select").selectOption("longsleeve");
     await page.waitForURL(/kind=longsleeve/, { timeout: 15000 });
     await page.locator(".shop-empty h2").waitFor({ timeout: 15000 });
@@ -186,7 +199,7 @@ try {
     const sortedNames = await page.locator(".mm-card-title").allTextContents();
     check("sort keeps brand filter and orders products", page.url().includes("brand=gildan") && JSON.stringify(sortedNames) === JSON.stringify([...sortedNames].sort((a, b) => a.localeCompare(b))), sortedNames.join(" | "));
     await page.locator(".shop-clear").click();
-    await page.waitForURL((url) => url.pathname === "/shop" && url.search === "", { timeout: 15000 });
+    await page.waitForURL((url) => url.pathname === "/shop" && url.search === "", { waitUntil: "commit", timeout: 30000 });
     await page.waitForFunction(() => document.querySelectorAll(".mm-card").length === 20);
     const cleared = await page.evaluate(() => ({
       brand: document.querySelector(".shop-filter-brand select")?.value,
@@ -194,7 +207,7 @@ try {
       sort: document.querySelector("#shop-sort")?.value,
       results: document.querySelector(".shop-results")?.textContent?.replace(/\s+/g, " ").trim(),
     }));
-    check("Clear filters resets the URL, grid and controls", cleared.brand === "" && cleared.style === "" && cleared.sort === "featured" && cleared.results === "20 products", JSON.stringify(cleared));
+    check("Clear filters resets the URL, grid and controls", cleared.brand === "" && cleared.style === "" && cleared.sort === "featured" && cleared.results === "Shop all styles", JSON.stringify(cleared));
 
     for (const [kind, count] of [["fleece", 2], ["hoodie", 1], ["cap", 1], ["tote", 1], ["mug", 1], ["polo", 1]]) {
       await page.goto(`${base}/shop?kind=${kind}`, { waitUntil: "domcontentloaded" });

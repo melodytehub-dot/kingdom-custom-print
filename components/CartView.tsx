@@ -1,4 +1,5 @@
 "use client";
+import { useStock } from "@/components/useStock";
 import PageSkeleton from "@/components/PageSkeleton";
 
 import { useState } from "react";
@@ -208,6 +209,7 @@ function CartRow({
   onQty: (label: string, qty: number) => void;
   onRemove: () => void;
 }) {
+  const { stockText } = useStock(item.productId, item.colorSlug);
   const preview = previewImageFor(item);
 
   return (
@@ -246,7 +248,7 @@ function CartRow({
             .filter((l) => l.qty > 0)
             .map((l) => (
               <li key={l.label}>
-                <span className="cart-size-label">{l.label}</span>
+                <span className="cart-size-label">{l.label}<small className="variant-stock">{stockText(l.label, l.qty)}</small></span>
                 <span className="size-stepper">
                   <button
                     type="button"

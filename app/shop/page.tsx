@@ -1,9 +1,10 @@
 import Link from "next/link";
 import ProductCard from "@/components/ProductCard";
-import { formatUSD, lowestPrintedUnit, lowestUnitPrice } from "@/lib/pricing";
+import ProductPhotography from "@/components/ProductPhotography";
+import { lowestPrintedUnit, lowestUnitPrice } from "@/lib/pricing";
 import ShopTabs, { type ShopTab } from "@/components/ShopTabs";
 import ShopFilters from "@/components/ShopFilters";
-import { DEFAULT_SETTINGS, getCategories, getProducts, getSettings } from "@/lib/catalog";
+import { getCategories, getProducts } from "@/lib/catalog";
 import { brandForProduct, PRODUCT_BRANDS } from "@/lib/product-brands";
 
 export const revalidate = 60;
@@ -53,10 +54,9 @@ export default async function ShopPage({
   searchParams: Promise<{ category?: string; kind?: string; brand?: string; sort?: string; q?: string }>;
 }) {
   const params = await searchParams;
-  const [allCategories, allProducts, settings] = await Promise.all([
+  const [allCategories, allProducts] = await Promise.all([
     getCategories(),
     getProducts(),
-    getSettings().catch(() => DEFAULT_SETTINGS),
   ]);
 
   const activeCategory = allCategories.some((category) => category.slug === params.category)
@@ -113,14 +113,14 @@ export default async function ShopPage({
   const activeCategoryMeta = allCategories.find((category) => category.slug === activeCategory);
   const activeCategoryName = activeCategoryMeta?.name;
   const filtered = Boolean(activeCategory || activeKind || activeBrand || query);
-  const hasFilters = filtered;
+
 
   const eyebrow = query ? "Search results" : activeCategoryName ?? "All Products";
   const heading = query
     ? `Results for “${query}”`
     : activeCategoryName
       ? `Shop ${activeCategoryName}`
-      : "Find Your Next Favorite";
+      : activeKind ? KIND_GROUPS.flatMap(g => g.options).find(o => o.value === activeKind)?.label : "All Products";
   const intro = query
     ? "Browse the matching products below, or refine the results with the filters."
     : activeCategoryMeta?.description?.trim() ||
@@ -130,76 +130,84 @@ export default async function ShopPage({
     {
       key: "all",
       label: "All Products",
-      count: allProducts.length,
       active: !activeCategory,
       href: buildHref({ category: "", kind: "" }),
     },
     ...allCategories.map((category) => ({
       key: category.slug,
       label: category.name,
-      count: allProducts.filter((product) => product.categorySlug === category.slug).length,
       active: activeCategory === category.slug,
       href: buildHref({ category: category.slug, kind: "" }),
     })),
   ];
 
-  const freeThreshold = settings.freeShippingThreshold > 0
-    ? formatUSD(settings.freeShippingThreshold).replace(/\.00$/, "")
-    : "";
+  const collections = [
+    ["tee", "T-Shirts"],
+    ["fleece", "Hoodies & Sweatshirts"],
+    ["cap", "Hats"],
+    ["polo", "Polo Shirts"],
+    ["longsleeve", "Long Sleeves"],
+    ["tote", "Tote Bags"],
+    ["mug", "Drinkware"],
+  ].flatMap(([kind, label]) => {
+    const items = allProducts.filter(p => matchesKind(p, kind));
+    if (!items.length) return [];
+    const product = items.find(p => p.saleMode !== "ready-made" && p.colors.length) ?? items[0];
+    const colors = product.colors.slice().sort((a, b) => {
+      const order = ["navy", "royal", "heather-grey", "red", "black"];
+      const rank = (slug: string) => (order.indexOf(slug) + 1 || 99);
+      return rank(a.slug) - rank(b.slug);
+    });
+    const photos = colors.length ? colors.slice(0, kind === "tee" ? 3 : 2) : [undefined];
+    return [{ kind, label, product, photos, href: buildHref({ kind }) }];
+  });
+  const browse = !filtered && sort === "featured" && collections.length > 0;
 
   return (
     <div className="mm-shop-page shop-page" style={{ paddingBottom: "80px" }}>
       <header className="wrap shop-head-wrap">
-        <div className="shop-head">
-          <div className="shop-head-copy">
-            <span className="kcp-eyebrow">{eyebrow}</span>
-            <h1 className="wrap-anywhere">{heading}</h1>
-            <p>{intro}</p>
-          </div>
-          <div className="shop-head-facts">
-            <div className="shop-fact">
-              <strong>{products.length}</strong>
-              <span>
-                {filtered
-                  ? `of ${allProducts.length} products`
-                  : products.length === 1
-                    ? "product to explore"
-                    : "products to explore"}
-              </span>
+        {browse ? (
+          <>
+            <div className="shop-head shop-directory-head">
+              <h1>All Products</h1>
+              <details className="shop-by">
+                <summary>Shop By</summary>
+                <nav aria-label="Shop by style">
+                  {collections.map(c => <Link href={c.href} key={c.kind}>{c.label}</Link>)}
+                  <a href="#catalog">All products</a>
+                </nav>
+              </details>
             </div>
-            {freeThreshold ? (
-              <div className="shop-fact">
-                <strong>{freeThreshold}+</strong>
-                <span>free US shipping</span>
-              </div>
-            ) : null}
+            <nav className="shop-directory" aria-label="Product styles">
+              {collections.map(({ kind, label, product, photos, href }) => (
+                <Link key={kind} href={href}>
+                  <span className="shop-directory-art" aria-hidden="true">
+                    {photos.map((color, i) => (
+                      <span key={color?.slug ?? i}>
+                        <ProductPhotography product={product} color={color} decorative isolated priority={kind === "tee"} />
+                      </span>
+                    ))}
+                  </span>
+                  <span>{label}</span>
+                </Link>
+              ))}
+            </nav>
+          </>
+        ) : (
+          <div className="shop-head">
+            <div className="shop-head-copy">
+              <span className="kcp-eyebrow">{eyebrow}</span>
+              <h1 className="wrap-anywhere">{heading}</h1>
+              <p>{intro}</p>
+            </div>
           </div>
-        </div>
+        )}
       </header>
-
-      <section className="wrap shop-controls" aria-label="Browse and filter products">
+      <section id="catalog" className="wrap shop-controls" aria-label="Browse and filter products">
         <ShopTabs tabs={tabs} />
         <div className="shop-tools">
-          <p className="shop-results" role="status">
-            {filtered ? (
-              <>
-                <strong>{products.length}</strong> of {allProducts.length} products
-              </>
-            ) : (
-              <>
-                <strong>{products.length}</strong> {products.length === 1 ? "product" : "products"}
-              </>
-            )}
-            {hasFilters ? (
-              <>
-                <span className="shop-results-sep" aria-hidden="true">
-                  ·
-                </span>
-                <Link href="/shop" className="shop-clear">
-                  Clear filters
-                </Link>
-              </>
-            ) : null}
+          <p className="shop-results">
+            {filtered || sort !== "featured" ? <Link href="/shop" className="shop-clear">Clear filters</Link> : "Shop all styles"}
           </p>
           <ShopFilters
             kind={activeKind}

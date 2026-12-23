@@ -588,3 +588,31 @@
     min-height: 48px;
   }
 }
+
+.shop-head.shop-directory-head {
+  display:flex; align-items:center; justify-content:flex-start; gap:14px;
+  padding:0 0 12px; background:none; border:0; box-shadow:none; overflow:visible;
+  position:relative; z-index:3; flex-direction:row; flex-wrap:wrap;
+}
+.shop-directory-head::before,.shop-directory-head::after {display:none}
+.shop-head.shop-directory-head h1 {font-size:clamp(21px,4vw,32px);margin:0;color:var(--ink);letter-spacing:-.035em}
+.shop-by summary {cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:10px 12px;background:#f4f4f5;font-size:14px;border-radius:6px}
+.shop-by summary::-webkit-details-marker {display:none}
+.shop-by summary::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1px 1px 0;transform:translateY(-2px) rotate(45deg)}
+.shop-by[open] summary::after {transform:rotate(225deg)}
+.shop-by nav {position:absolute;left:min(30%,180px);top:calc(100% - 8px);width:min(220px,70%);background:white;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px #0002;padding:5px;max-height:55vh;overflow:auto}
+.shop-by nav a {display:block;padding:11px;font-size:14px}
+.shop-by nav a:hover,.shop-by nav a:focus-visible {background:#f4f4f5}
+.shop-directory {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,1.5vw,20px)}
+.shop-directory > a {display:flex;flex-direction:column;align-items:stretch;padding:6px;border:1px solid #e1e3e6;border-radius:12px;background:white;text-align:center;color:#191919;font-size:clamp(13px,2vw,17px);font-weight:600;line-height:1.3}
+.shop-directory > a:hover {border-color:#999}
+.shop-directory > a:first-child {grid-column:1/-1}
+.shop-directory > a > span:last-child {margin:auto 0;padding:10px 0 5px}
+.shop-directory-art {display:flex;align-items:center;justify-content:center;background:#f2f4f6;border-radius:8px;overflow:hidden;height:clamp(115px,37vw,240px);container-type:size}
+.shop-directory-art > span {display:block;flex:none;height:88%;width:min(59cqw,85cqh);position:relative;}
+.shop-directory-art > span + span {margin-left:max(-25cqw,-32cqh);top:5%}
+.shop-directory-art > span:first-child:not(:only-child) {top:-4%}
+.shop-directory-art > span:nth-child(3) {top:9%}
+.shop-directory-art > span:has(~ span:nth-child(3)),.shop-directory-art > span:nth-child(3) {width:min(44cqw,85cqh)}
+#catalog {scroll-margin-top:125px}
+@media(min-width:800px){.shop-directory{grid-template-columns:repeat(4,minmax(0,1fr))}.shop-directory > a:first-child{grid-column:span 2}.shop-directory-art{height:clamp(158px,18vw,240px)}}
