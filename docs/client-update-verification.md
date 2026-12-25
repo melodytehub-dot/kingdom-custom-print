@@ -597,3 +597,10 @@ service is chosen remains the open item from October 17.
 - `qa-audit` (desktop, mobile and 320px; home, shop, filtered shop, product, wishlist, contact, cart, checkout, about, faq): no overflow, clipping, missing names or script errors; only pre-existing small-target reports on text links, and the new Clear filters link meets the 24px target.
 - Production deploy: commit `9b00560` pushed to `main`; Cloudflare Workers Build completed **success**. Live checks after deploy confirmed zero horizontal overflow at 1440/820/390, all 20 shop cards rendering real photos, red heading/tab layout live, real design preview in the phone cart and desktop checkout (640×640), fallback cart thumbnail loading the real 768×768 product photo (`/img/printed-catalog/crown-classic-tee/white.webp`), and phone cart order at 150px heading → 201px row → 378px summary.
 
+
+## December 25, 2026 — Shop page hero header
+
+- Added a branded shop hero header at the top of the main shop view (pp/shop/page.tsx, pp/shop/shop.css): dark editorial banner using the real Kingdom tee collection photo, headline "Find Your Next Favorite.", a short description (no em dash, no eyebrow line), and two actions ("Start designing" and "Browse all products"). The existing All Products / Shop By row, category directory, sliding tabs, filters and product grid are unchanged below it. Category, search and filtered views keep their compact context header and hide the hero.
+- Single h1 on the page (the All Products row in browse mode is now an h2). Responsive layouts verified at 1440, 820, 390 and 320 with zero horizontal overflow.
+- Extended scripts/qa-shop-layout.mjs with hero visibility, headline/action count, gutter/height and filtered-view checks (108 checks passed live; the one contact-notice timing flake passed on rerun with exact 904px match).
+- Production deploy: commit 329c094 pushed to main; Cloudflare Workers Build completed **success**. Live hero verified at desktop and mobile with real photo loaded, no em dash, no eyebrow text, links to /customize and #catalog, 7 category tiles and 20 product cards.
