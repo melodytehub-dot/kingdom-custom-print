@@ -85,6 +85,7 @@ try {
     const layout = await page.evaluate(() => {
       const vw = window.innerWidth;
       const head = document.querySelector(".shop-head")?.getBoundingClientRect();
+      const hero = document.querySelector(".shop-hero")?.getBoundingClientRect();
       const grid = document.querySelector(".shop-grid")?.getBoundingClientRect();
       const tools = document.querySelector(".shop-tools")?.getBoundingClientRect();
       const selects = [...document.querySelectorAll(".shop-select")].map((el) => el.getBoundingClientRect());
@@ -109,6 +110,13 @@ try {
         headLeft: head ? Math.round(head.left) : -1,
         headRight: head ? Math.round(head.right) : -1,
         headHeight: head ? Math.round(head.height) : 0,
+        heroLeft: hero ? Math.round(hero.left) : -1,
+        heroRight: hero ? Math.round(hero.right) : -1,
+        heroHeight: hero ? Math.round(hero.height) : 0,
+        heroBelowHead: Boolean(hero && head && hero.bottom <= head.top + 1),
+        heroHeadline: document.querySelector(".shop-hero h1")?.textContent?.trim() ?? "",
+        heroActions: document.querySelectorAll(".shop-hero-actions a").length,
+        h1Count: document.querySelectorAll("h1").length,
         selectRight: selects.length ? Math.round(Math.max(...selects.map((s) => s.right))) : -1,
         selectLeft: selects.length ? Math.round(Math.min(...selects.map((s) => s.left))) : -1,
         selectBottom: selects.length ? Math.round(Math.max(...selects.map((s) => s.bottom))) : 0,
@@ -134,6 +142,12 @@ try {
         tiles[1].y === tiles[2].y && tiles[1].x < tiles[2].x);
     }
     check(`shop has no horizontal overflow at ${width}px`, layout.overflow <= 1, `${layout.overflow}px`);
+    check(`shop hero header shows one headline and two actions at ${width}px`,
+      /Find Your Next Favorite/.test(layout.heroHeadline) && layout.heroActions === 2 && layout.h1Count === 1,
+      `${layout.heroHeadline} / ${layout.heroActions} actions / ${layout.h1Count} h1`);
+    check(`shop hero header keeps side gutters and sits above the catalog at ${width}px`,
+      layout.heroLeft >= 12 && layout.heroRight <= width - 12 && layout.heroBelowHead && layout.heroHeight > 200 && layout.heroHeight <= (width < 800 ? 360 : 430),
+      `${layout.heroLeft}..${layout.heroRight}, ${layout.heroHeight}px`);
     check(`shop header keeps side gutters at ${width}px`, layout.headLeft >= 12 && layout.headRight <= width - 12, `${layout.headLeft}..${layout.headRight}`);
     check(`shop header stays compact at ${width}px`, width >= 820 ? layout.headHeight <= 230 : layout.headHeight <= 300, `${layout.headHeight}px`);
     check(`shop controls fit above grid at ${width}px`, layout.selectLeft >= 12 && layout.selectRight <= width - 12 && layout.toolsBottom <= layout.gridTop + 1, `selects ${layout.selectLeft}..${layout.selectRight}, tools ${layout.toolsBottom}, grid ${layout.gridTop}`);
@@ -158,6 +172,7 @@ try {
     check("sliding indicator lands on the selected tab", await indicatorAligned(page));
     check("category tab filters the product grid", (await page.locator(".mm-card").count()) === 2, `${await page.locator(".mm-card").count()} cards`);
     check("category header reflects the active collection", (await page.locator(".shop-head h1").innerText()) === "Shop Sweatshirts" && (await page.locator(".shop-head .kcp-eyebrow").innerText()) === "Sweatshirts");
+    check("category view hides the main hero header", (await page.locator(".shop-hero").count()) === 0);
     check("Product counts are hidden", await page.locator(".shop-tab-count, .shop-head-facts").count() === 0);
     await page.locator(".shop-tab").filter({ hasText: "T-Shirts" }).click();
     await page.waitForURL(/category=t-shirts/, { timeout: 15000 });

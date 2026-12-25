@@ -1,4 +1,6 @@
 import Link from "next/link";
+import Image from "next/image";
+import ArrowRight from "@/components/icons/ArrowRight";
 import ProductCard from "@/components/ProductCard";
 import ProductPhotography from "@/components/ProductPhotography";
 import { lowestPrintedUnit, lowestUnitPrice } from "@/lib/pricing";
@@ -168,8 +170,36 @@ export default async function ShopPage({
       <header className="wrap shop-head-wrap">
         {browse ? (
           <>
+            <section className="shop-hero" aria-labelledby="shop-title">
+              <div className="shop-hero-media" aria-hidden="true">
+                <Image
+                  src="/img/collections/shirts.jpg"
+                  alt=""
+                  fill
+                  sizes="(max-width: 800px) 100vw, 820px"
+                  priority
+                />
+              </div>
+              <div className="shop-hero-copy">
+                <h1 id="shop-title">
+                  Find Your Next <em>Favorite.</em>
+                </h1>
+                <p>
+                  Custom tees, hoodies, caps and drinkware for your brand, team or event. Ready to
+                  wear or made to order.
+                </p>
+                <div className="shop-hero-actions">
+                  <Link href="/customize" className="kcp-button kcp-button-light">
+                    Start designing <ArrowRight size={17} />
+                  </Link>
+                  <a href="#catalog" className="kcp-button kcp-button-glass">
+                    Browse all products <ArrowRight size={17} />
+                  </a>
+                </div>
+              </div>
+            </section>
             <div className="shop-head shop-directory-head">
-              <h1>All Products</h1>
+              <h2>All Products</h2>
               <details className="shop-by">
                 <summary>Shop By</summary>
                 <nav aria-label="Shop by style">
