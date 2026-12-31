@@ -1,3 +1,4 @@
+import CopyrightYear from "./CopyrightYear";
 import Image from "next/image";
 import Link from "next/link";
 import { DEFAULT_SETTINGS, getSettings } from "@/lib/catalog";
@@ -9,7 +10,6 @@ export default async function Footer() {
     getSettings().catch(() => DEFAULT_SETTINGS),
     getNavigationMenus().catch(() => defaultNavigationMenus()),
   ]);
-  const year = new Date().getFullYear();
 
   return (
     <footer className="mm-footer">
@@ -70,8 +70,7 @@ export default async function Footer() {
 
         {/* Bottom Bar */}
         <div className="mm-footer-bottom">
-          <p>© {year}, Kingdom Custom Print. All Rights Reserved.</p>
-          <p>Developed by <a href="https://melodytehub.com.ng" style={{ textDecoration: "underline", textUnderlineOffset: "3px" }}>Melodyte Hub</a></p>
+          <p>© <CopyrightYear />, Kingdom Custom Print. All Rights Reserved.</p>
           <Link href="/shipping">Shipping & returns</Link>
         </div>
       </div>
