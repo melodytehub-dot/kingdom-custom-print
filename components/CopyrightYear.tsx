@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 const calendar = new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: "America/Chicago" });
 
 export default function CopyrightYear() {
-  const [year, setYear] = useState(() => calendar.format(new Date()));
+  const [year, setYear] = useState<string | null>(null);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     function refresh() {
@@ -19,10 +19,12 @@ export default function CopyrightYear() {
     }
     refresh();
     document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", refresh);
     return () => {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pageshow", refresh);
     };
   }, []);
-  return <span suppressHydrationWarning>{year}</span>;
+  return <span key={year ?? "initial"} data-copyright-year="" suppressHydrationWarning>{year ?? calendar.format(new Date())}</span>;
 }
